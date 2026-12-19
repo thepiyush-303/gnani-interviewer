@@ -1,0 +1,78 @@
+# Starter interview templates, one per launch role family (decisions.md, your-question 3).
+# Each must validate with zero errors and zero warnings (tested).
+# Time budget: duration minus intro 2 min, warm-up 1 min, candidate Q&A 3 min, close 1 min.
+
+- id: backend_engineer_sde2
+  title: Backend Engineer (SDE-2)
+  description: 25-minute first-round screen for a mid-level backend engineer who owns services end to end.
+  family: software_engineering
+  level: sde2
+  duration_min: 25
+  competencies:
+    - ref: technical_depth
+      weight: 30
+      must_pass: true
+      job_relatedness: Backend engineers build and operate services on databases, queues and frameworks, so they must understand how those work.
+    - ref: system_design
+      weight: 25
+      job_relatedness: SDE-2 backend engineers design new services and significant changes to existing ones.
+    - ref: debugging
+      weight: 20
+      job_relatedness: The role includes on-call duty and fixing production issues.
+    - ref: ownership
+      weight: 25
+      job_relatedness: Backend engineers own their services end to end, including incidents and follow-up.
+  questions:
+    - {ref: td_tool_internals, time_alloc_s: 270}
+    - {ref: sd_notification_service, time_alloc_s: 300}
+    - {ref: db_hardest_bug, time_alloc_s: 240}
+    - {ref: ow_something_went_wrong, time_alloc_s: 240}
+  screening: [notice_period, work_location, work_authorisation, expected_compensation]
+
+- id: support_associate_l1
+  title: Customer Support Associate (L1)
+  description: 20-minute first-round screen for a phone and chat support associate.
+  family: customer_support
+  level: support_l1
+  duration_min: 20
+  competencies:
+    - ref: troubleshooting_method
+      weight: 35
+      job_relatedness: Associates resolve customer account and order issues on first contact where possible.
+    - ref: deescalation_approach
+      weight: 35
+      job_relatedness: Associates regularly handle customers who are frustrated by delays or errors.
+    - ref: explanation_clarity
+      weight: 30
+      job_relatedness: Associates guide customers through account and payment steps by phone and chat.
+  questions:
+    - {ref: ts_cannot_log_in, time_alloc_s: 240}
+    - {ref: de_late_order, time_alloc_s: 240}
+    - {ref: ec_update_payment_card, time_alloc_s: 240}
+  screening: [shift_availability, notice_period, work_location]
+
+- id: graduate_engineer_trainee
+  title: Graduate Engineer Trainee
+  description: 25-minute campus screen for final-year students and recent graduates.
+  family: campus_fresher
+  level: fresher
+  duration_min: 25
+  competencies:
+    - ref: fundamentals
+      weight: 30
+      job_relatedness: Graduate trainees join engineering teams and need core computer science concepts from day one.
+    - ref: project_depth
+      weight: 30
+      job_relatedness: Project work is the best available evidence of hands-on ability for graduates.
+    - ref: problem_solving
+      weight: 20
+      job_relatedness: Trainees are given loosely defined tasks during their team rotations.
+    - ref: learning_agility
+      weight: 20
+      job_relatedness: The trainee programme requires learning a new technology stack within the first three months.
+  questions:
+    - {ref: fu_concept_apply, time_alloc_s: 270}
+    - {ref: pd_project_walkthrough, time_alloc_s: 270}
+    - {ref: ps_ambiguous_problem, time_alloc_s: 240}
+    - {ref: la_learned_fast, time_alloc_s: 240}
+  screening: [relocation, work_authorisation]

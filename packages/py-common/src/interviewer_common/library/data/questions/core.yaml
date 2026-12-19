@@ -1,0 +1,187 @@
+# Question bank: core competencies. decisions.md Q3.
+# Rules: one question at a time, 30 words or fewer, nothing to read aloud
+# such as lists or code, no protected topics. Checked by plan/lint.py in tests.
+
+- id: ps_ambiguous_problem
+  competency_ids: [problem_solving]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a problem you solved where the right approach was not obvious at first. How did you decide what to do?
+  variants:
+    - Describe a time you faced a problem with no clear solution. How did you work out your approach?
+  probes:
+    - type: reasoning
+      text: What other options did you consider?
+    - type: trade_off
+      text: Why did you choose that option over the others?
+    - type: outcome
+      text: How did you check that it worked?
+  expected_signals: ["PS+1", "PS+2", "PS+3", "PS+4"]
+
+- id: ps_prioritise_scenario
+  competency_ids: [problem_solving]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 180
+  text: Imagine you have three urgent tasks and time for only one today. How would you decide which one to do first?
+  variants:
+    - Suppose three people each need something from you today and you can only finish one. How would you choose?
+  probes:
+    - type: reasoning
+      text: What information would you want before deciding?
+    - type: trade_off
+      text: What would you tell the people whose tasks have to wait?
+  expected_signals: ["PS+1", "PS+3"]
+
+- id: ow_something_went_wrong
+  competency_ids: [ownership]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time something you were responsible for went wrong. What did you do?
+  variants:
+    - Describe a situation where work you owned did not go to plan. What did you do about it?
+  probes:
+    - type: ownership
+      text: What was your part, specifically?
+    - type: follow_through
+      text: What changed afterwards?
+    - type: outcome
+      text: How did you know it was resolved?
+  expected_signals: ["OW+1", "OW+3", "OW+4"]
+
+- id: ow_beyond_scope
+  competency_ids: [ownership]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time you took on something that was not part of your assigned work. Why did you do it?
+  variants:
+    - Describe something you did at work or in a project that nobody asked you to do. What made you do it?
+  probes:
+    - type: ownership
+      text: What did you do yourself, and what did others do?
+    - type: outcome
+      text: What was the result?
+  expected_signals: ["OW+1", "OW+2", "OW+3"]
+
+- id: co_disagreement
+  competency_ids: [collaboration]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time you disagreed with a teammate about how to do something. How did you handle it?
+  variants:
+    - Describe a time you and a colleague wanted to solve a problem in different ways. What happened?
+  probes:
+    - type: specificity
+      text: What was their point of view?
+    - type: ownership
+      text: What did you do yourself to reach agreement?
+    - type: outcome
+      text: Where did you both end up?
+  expected_signals: ["CO+1", "CO+2", "CO+3"]
+
+- id: co_dependency
+  competency_ids: [collaboration]
+  type: behavioural
+  bands: [mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time you depended on another team to deliver something you needed. How did you make it work?
+  variants:
+    - Describe a project where another team's work was on your critical path. How did you handle that?
+  probes:
+    - type: specificity
+      text: What were the other team's constraints?
+    - type: outcome
+      text: What was the result for both teams?
+  expected_signals: ["CO+1", "CO+2", "CO+3", "CO+4"]
+
+- id: la_learned_fast
+  competency_ids: [learning_agility]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about something you had to learn quickly for a task or project. How did you go about learning it?
+  variants:
+    - Describe a time you had to pick up a new skill or tool in a short time. How did you approach it?
+  probes:
+    - type: specificity
+      text: What resources or people did you use?
+    - type: outcome
+      text: How did you apply it, and what happened?
+  expected_signals: ["LA+1", "LA+2"]
+
+- id: la_failure
+  competency_ids: [learning_agility]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time something you tried did not work out. What did you learn from it?
+  variants:
+    - Describe an attempt of yours that failed. What did you take away from it?
+  probes:
+    - type: specificity
+      text: What exactly went wrong?
+    - type: follow_through
+      text: What do you do differently now because of it?
+  expected_signals: ["LA+3", "LA+2"]
+
+- id: cm_explain_decision
+  competency_ids: [communication]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a decision you made recently at work or in a project. Walk me through why you made it.
+  variants:
+    - Pick a recent decision you made in your work or studies. Explain how you reached it.
+  probes:
+    - type: clarify
+      text: Could you summarise that in one or two sentences?
+    - type: specificity
+      text: Can you give a specific example of that?
+  expected_signals: ["CM+1", "CM+2", "CM+3", "CM+4"]
+
+- id: cm_one_minute_summary
+  competency_ids: [communication]
+  type: situational
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 180
+  text: Imagine you have one minute with a new manager to describe your current or most recent work. What would you say?
+  variants:
+    - Suppose a new teammate asks what you have been working on lately. How would you summarise it in a minute?
+  probes:
+    - type: clarify
+      text: What is the single most important point for them to remember?
+  expected_signals: ["CM+1", "CM+2", "CM+3"]
+
+- id: cf_user_need
+  competency_ids: [customer_focus]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time you changed your work because of what a customer or user needed. What happened?
+  variants:
+    - Describe a time feedback from a user or customer made you do something differently. What did you change?
+  probes:
+    - type: specificity
+      text: How did you find out what they needed?
+    - type: outcome
+      text: What difference did it make for them?
+  expected_signals: ["CF+1", "CF+2", "CF+3"]
+
+- id: cf_conflicting_needs
+  competency_ids: [customer_focus]
+  type: situational
+  bands: [mid, senior]
+  default_time_alloc_s: 240
+  text: Imagine two important customers ask for features that conflict with each other. How would you decide what to do?
+  variants:
+    - Suppose two key users want opposite changes to the same feature. How would you decide?
+  probes:
+    - type: reasoning
+      text: What information would you use to decide?
+    - type: trade_off
+      text: How would you explain the decision to the customer who loses out?
+  expected_signals: ["CF+1", "CF+2", "CF+3"]

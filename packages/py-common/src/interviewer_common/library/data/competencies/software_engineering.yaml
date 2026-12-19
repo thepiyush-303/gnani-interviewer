@@ -1,0 +1,141 @@
+# Layer 2: software engineering competencies. decisions.md Q2.
+
+- id: technical_depth
+  family: software_engineering
+  name: Technical depth
+  definition: Understands the technologies they use well enough to explain how they work, why they were chosen and where they break.
+  skill_tags: [backend, databases, queues, frameworks]
+  signals:
+    - {id: "TD+1", text: "Explains how a technology they used works beneath the surface."}
+    - {id: "TD+2", text: "Explains why it was chosen over alternatives."}
+    - {id: "TD+3", text: "Describes its limits or failure modes from experience."}
+    - {id: "TD+4", text: "Uses precise terms correctly."}
+    - {id: "TD-1", text: "Lists technologies without explaining any of them."}
+    - {id: "TD-2", text: "Explanation contains basic errors that remain after a follow-up question."}
+  insufficient_evidence: No technical question was reached, or key answers were unclear in the audio.
+  anchors:
+    entry:
+      below_bar: Names technologies but cannot explain how any of them work, even at a basic level.
+      partially_meets: Explains what a technology does but not how it works or why it was used.
+      meets: Explains how a technology they used works at a basic level and why it suited the task.
+      exceeds: Everything in meets, plus describes a limit or problem they hit with it and how they handled it.
+    mid:
+      below_bar: Explanations stay at the level of names and features, or contain errors that remain after probing.
+      partially_meets: Explains how their main tools work, but cannot compare them to alternatives or describe failure modes.
+      meets: Explains how their main tools work internally, why they were chosen over alternatives and where they break.
+      exceeds: Everything in meets, plus gives a real example of diagnosing a problem caused by those internals.
+    senior:
+      below_bar: Depth is limited to one layer of the stack, or explanations break down under follow-up questions.
+      partially_meets: Explains internals accurately in their own area but not how choices there affect the rest of the system.
+      meets: Explains internals across several layers, the trade-offs between alternatives and how choices affect the wider system.
+      exceeds: Everything in meets, plus describes setting a technical direction based on this understanding and its measured effect.
+
+- id: system_design
+  family: software_engineering
+  name: System design
+  definition: Designs systems that meet stated requirements, and reasons about scale, failure and trade-offs.
+  signals:
+    - {id: "SD+1", text: "Clarifies requirements and constraints before designing."}
+    - {id: "SD+2", text: "Describes the main components and how data flows between them."}
+    - {id: "SD+3", text: "Addresses scale with rough numbers."}
+    - {id: "SD+4", text: "Addresses failure handling such as retries, timeouts or redundancy."}
+    - {id: "SD+5", text: "Explains trade-offs between design choices."}
+    - {id: "SD-1", text: "Jumps to components without clarifying what the system must do."}
+    - {id: "SD-2", text: "Ignores failure or scale even when prompted."}
+  insufficient_evidence: The design question was not reached or was cut short by technical problems.
+  anchors:
+    mid:
+      below_bar: Lists components without explaining how they work together or why they are needed.
+      partially_meets: Describes a workable design for the normal path, but scale and failure handling are missing even after a prompt.
+      meets: Clarifies requirements, describes components and data flow, and addresses scale and failure with a stated trade-off.
+      exceeds: Everything in meets, plus uses rough numbers to size the design and explains how it would evolve as load grows.
+    senior:
+      below_bar: Design is generic or does not meet the stated requirements, and gaps remain after follow-up questions.
+      partially_meets: Covers components, scale and failure, but trade-offs are asserted rather than reasoned through.
+      meets: Drives the design from requirements, sizes it with numbers, handles failure explicitly and reasons through trade-offs.
+      exceeds: Everything in meets, plus addresses operability, cost and migration from the current state, and names the riskiest assumption.
+
+- id: debugging
+  family: software_engineering
+  name: Debugging and troubleshooting
+  definition: Finds the cause of problems methodically, using evidence rather than guesswork.
+  signals:
+    - {id: "DB+1", text: "Describes forming a hypothesis and testing it."}
+    - {id: "DB+2", text: "Uses evidence such as logs, metrics or reproduction steps."}
+    - {id: "DB+3", text: "Narrows the problem down step by step."}
+    - {id: "DB+4", text: "Confirms the fix and prevents recurrence."}
+    - {id: "DB-1", text: "Describes changing things at random until the problem disappeared."}
+    - {id: "DB-2", text: "Cannot say how they knew the problem was fixed."}
+  insufficient_evidence: No debugging question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Describes trying random changes, or cannot describe any steps taken to find the problem.
+      partially_meets: Describes some steps, such as reading error messages, but not a clear way of narrowing down the cause.
+      meets: Reproduces the problem, narrows it down step by step using evidence and confirms the fix worked.
+      exceeds: Everything in meets, plus explains the root cause clearly and what they did so it would not happen again.
+    mid:
+      below_bar: The debugging approach is trial and error, or the root cause stays unclear in their own account.
+      partially_meets: Finds the cause using evidence, but the process relies on luck or on someone else's hint.
+      meets: Forms and tests hypotheses with logs, metrics or reproduction, finds the root cause and verifies the fix.
+      exceeds: Everything in meets, plus improved monitoring, tests or tooling so the class of problem is caught earlier.
+    senior:
+      below_bar: Examples are limited to simple, local bugs, or the method breaks down for problems spanning several systems.
+      partially_meets: Debugs complex problems methodically but does not describe how the learning was shared or applied.
+      meets: Leads diagnosis of a problem spanning several systems, coordinates evidence gathering and drives a verified fix.
+      exceeds: Everything in meets, plus changed practices such as incident reviews or observability standards based on what was learned.
+
+- id: code_quality
+  family: software_engineering
+  name: Code quality and testing
+  definition: Writes code that others can read, test and change safely.
+  signals:
+    - {id: "CQ+1", text: "Describes how they test their code and what the tests cover."}
+    - {id: "CQ+2", text: "Explains choices made for readability or maintainability."}
+    - {id: "CQ+3", text: "Describes giving or acting on code review feedback."}
+    - {id: "CQ-1", text: "Treats testing as optional or someone else's job."}
+    - {id: "CQ-2", text: "Cannot explain any practice they use to keep code maintainable."}
+  insufficient_evidence: No question on code quality was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Cannot describe any testing or practice they use to keep code understandable.
+      partially_meets: Mentions testing or reviews, but only in general terms with no example from their own work.
+      meets: Describes how they tested a piece of their own code and a change they made after review feedback.
+      exceeds: Everything in meets, plus explains why they structured the code the way they did and how that made later changes easier.
+    mid:
+      below_bar: Treats tests and reviews as formalities, with no example of them catching a real problem.
+      partially_meets: Tests and reviews their code but cannot explain what makes a test useful or code easy to change.
+      meets: Explains their testing approach and what it covers, with review examples and design choices made for maintainability.
+      exceeds: Everything in meets, plus raised the quality bar for others, such as by improving test tooling or review practice.
+    senior:
+      below_bar: Quality practices are described only for their own code, with no view on team or codebase health.
+      partially_meets: Maintains high standards personally but does not describe influencing the team's practices.
+      meets: Sets or improves quality standards for a team, explaining the trade-off between speed and safety and the result.
+      exceeds: Everything in meets, plus describes a measurable improvement, such as fewer incidents or faster changes, that followed.
+
+- id: technical_communication
+  family: software_engineering
+  name: Technical communication
+  definition: Explains technical ideas clearly to both technical and non-technical listeners.
+  signals:
+    - {id: "TC+1", text: "Explains a technical idea in plain words without losing accuracy."}
+    - {id: "TC+2", text: "Adjusts the level of detail to the listener."}
+    - {id: "TC+3", text: "Uses an example or analogy to make an idea concrete."}
+    - {id: "TC-1", text: "Relies on jargon even when asked to simplify."}
+    - {id: "TC-2", text: "Simplification introduces factual errors."}
+  insufficient_evidence: No question asked for a technical explanation, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Cannot explain a technical idea from their own work, even when asked to simplify.
+      partially_meets: Explains the idea, but relies on jargon or skips steps a listener would need.
+      meets: Explains a technical idea from their work in plain words, in a logical order, without errors.
+      exceeds: Everything in meets, plus uses a fitting example and checks the listener's understanding.
+    mid:
+      below_bar: Explanations rely on jargon or lose accuracy when simplified.
+      partially_meets: Explains clearly to technical listeners but struggles to adapt for a non-technical audience.
+      meets: Adapts the same idea for a technical and a non-technical listener while staying accurate.
+      exceeds: Everything in meets, plus describes writing or presenting something that helped others make a decision.
+    senior:
+      below_bar: Explanations are accurate but cannot be followed by listeners outside their speciality.
+      partially_meets: Explains well one to one but gives no example of communicating decisions to a wider group.
+      meets: Explains complex trade-offs to leaders or other teams so they can make a decision, with an example.
+      exceeds: Everything in meets, plus created documents or talks that changed how others approached a technical problem.

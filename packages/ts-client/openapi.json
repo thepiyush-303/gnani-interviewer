@@ -1,0 +1,1641 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Interviewer API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Healthz",
+        "description": "Liveness: the process is up.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readyz",
+        "description": "Readiness: dependencies (the database) are reachable.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/library/competencies": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Competencies",
+        "operationId": "list_competencies_v1_library_competencies_get",
+        "parameters": [
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "core",
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/RoleFamily"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Family"
+            }
+          },
+          {
+            "name": "band",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LevelBand"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Band"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryCompetency"
+                  },
+                  "title": "Response List Competencies V1 Library Competencies Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/library/questions": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Questions",
+        "operationId": "list_questions_v1_library_questions_get",
+        "parameters": [
+          {
+            "name": "competency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competency"
+            }
+          },
+          {
+            "name": "band",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LevelBand"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Band"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryQuestion"
+                  },
+                  "title": "Response List Questions V1 Library Questions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/library/screening": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Screening",
+        "operationId": "list_screening_v1_library_screening_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryScreening"
+                  },
+                  "type": "array",
+                  "title": "Response List Screening V1 Library Screening Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/library/templates": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "summary": "List Templates",
+        "operationId": "list_templates_v1_library_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryTemplate"
+                  },
+                  "type": "array",
+                  "title": "Response List Templates V1 Library Templates Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/schema/interview-plan": {
+      "get": {
+        "tags": [
+          "interview-plans"
+        ],
+        "summary": "Get Interview Plan Schema",
+        "description": "JSON Schema for Interview Plan v1 (also used for LLM structured outputs in Phase 1).",
+        "operationId": "get_interview_plan_schema_v1_schema_interview_plan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Interview Plan Schema V1 Schema Interview Plan Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interview-plans/validate": {
+      "post": {
+        "tags": [
+          "interview-plans"
+        ],
+        "summary": "Validate Interview Plan",
+        "description": "Run cross-field validation and the question linter. ``ok`` is false if any error exists.",
+        "operationId": "validate_interview_plan_v1_interview_plans_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interview-plans/from-template": {
+      "post": {
+        "tags": [
+          "interview-plans"
+        ],
+        "summary": "Plan From Template",
+        "operationId": "plan_from_template_v1_interview_plans_from_template_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanWithReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Anchors": {
+        "properties": {
+          "below_bar": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 10,
+            "title": "Below Bar",
+            "description": "Level 1"
+          },
+          "partially_meets": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 10,
+            "title": "Partially Meets",
+            "description": "Level 2"
+          },
+          "meets": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 10,
+            "title": "Meets",
+            "description": "Level 3"
+          },
+          "exceeds": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 10,
+            "title": "Exceeds",
+            "description": "Level 4"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "below_bar",
+          "partially_meets",
+          "meets",
+          "exceeds"
+        ],
+        "title": "Anchors",
+        "description": "Behaviourally anchored rating scale, levels 1 to 4 (decisions.md Q4)."
+      },
+      "Competency": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "library_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Ref",
+            "description": "e.g. core.ownership@1; null when custom"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name"
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Definition"
+          },
+          "weight": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight"
+          },
+          "must_pass": {
+            "type": "boolean",
+            "title": "Must Pass",
+            "default": false
+          },
+          "job_relatedness": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Job Relatedness",
+            "description": "Why this competency matters for this job, ideally quoting the JD"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 2,
+            "title": "Signals"
+          },
+          "anchors": {
+            "$ref": "#/components/schemas/Anchors"
+          },
+          "insufficient_evidence": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Insufficient Evidence"
+          },
+          "do_not_consider": {
+            "items": {
+              "$ref": "#/components/schemas/DoNotConsider"
+            },
+            "type": "array",
+            "title": "Do Not Consider"
+          },
+          "language_skill": {
+            "type": "boolean",
+            "title": "Language Skill",
+            "description": "Explicit language-skill competency: high bias risk, always human-reviewed",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "weight",
+          "job_relatedness",
+          "signals",
+          "anchors",
+          "insufficient_evidence"
+        ],
+        "title": "Competency"
+      },
+      "DoNotConsider": {
+        "type": "string",
+        "enum": [
+          "accent",
+          "grammar",
+          "filler_words",
+          "answer_length",
+          "tone_of_voice",
+          "pace",
+          "nervousness",
+          "vocabulary"
+        ],
+        "title": "DoNotConsider"
+      },
+      "FromTemplateRequest": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "title": "Template Id"
+          },
+          "duration_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 45.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id"
+        ],
+        "title": "FromTemplateRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Health"
+      },
+      "InterviewPlan": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/Competency"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Competencies"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Questions"
+          },
+          "resume_slots": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeSlot"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Resume Slots"
+          },
+          "screening": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningQuestion"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Screening"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/InterviewSettings"
+          },
+          "scheduling": {
+            "$ref": "#/components/schemas/Scheduling"
+          },
+          "consent_profile": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Consent Profile",
+            "default": "india_default@1"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "competencies",
+          "questions"
+        ],
+        "title": "InterviewPlan"
+      },
+      "InterviewSettings": {
+        "properties": {
+          "max_probes": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Max Probes",
+            "default": 2
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "warmup": {
+            "type": "boolean",
+            "title": "Warmup",
+            "default": true
+          },
+          "practice_question": {
+            "type": "boolean",
+            "title": "Practice Question",
+            "default": true
+          },
+          "candidate_qa": {
+            "type": "boolean",
+            "title": "Candidate Qa",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "InterviewSettings"
+      },
+      "Issue": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "path",
+          "message"
+        ],
+        "title": "Issue"
+      },
+      "LevelBand": {
+        "type": "string",
+        "enum": [
+          "entry",
+          "mid",
+          "senior"
+        ],
+        "title": "LevelBand",
+        "description": "Rubric anchors are written per band, not per level."
+      },
+      "LibraryCompetency": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "core"
+              },
+              {
+                "$ref": "#/components/schemas/RoleFamily"
+              }
+            ],
+            "title": "Family"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "default": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/LibraryStatus",
+            "default": "draft"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 3,
+            "title": "Name"
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Definition"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 2,
+            "title": "Signals"
+          },
+          "insufficient_evidence": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Insufficient Evidence"
+          },
+          "anchors": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Anchors"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/LevelBand"
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Anchors"
+          },
+          "skill_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skill Tags"
+          },
+          "language_skill": {
+            "type": "boolean",
+            "title": "Language Skill",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "family",
+          "name",
+          "definition",
+          "signals",
+          "insufficient_evidence",
+          "anchors"
+        ],
+        "title": "LibraryCompetency"
+      },
+      "LibraryQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "default": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/LibraryStatus",
+            "default": "draft"
+          },
+          "competency_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Competency Ids"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/LevelBand"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Bands"
+          },
+          "difficulty": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Difficulty",
+            "default": 2
+          },
+          "default_time_alloc_s": {
+            "type": "integer",
+            "maximum": 900.0,
+            "minimum": 60.0,
+            "title": "Default Time Alloc S",
+            "default": 240
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Text"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Variants"
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/Probe"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Probes"
+          },
+          "expected_signals": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,4}[+-][0-9]{1,2}$"
+            },
+            "type": "array",
+            "title": "Expected Signals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "competency_ids",
+          "type",
+          "bands",
+          "text"
+        ],
+        "title": "LibraryQuestion"
+      },
+      "LibraryScreening": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "default": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/LibraryStatus",
+            "default": "draft"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Text"
+          },
+          "answer_type": {
+            "$ref": "#/components/schemas/ScreeningAnswerType"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "flag_if": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flag If"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "answer_type"
+        ],
+        "title": "LibraryScreening"
+      },
+      "LibraryStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "piloted",
+          "calibrated",
+          "retired"
+        ],
+        "title": "LibraryStatus"
+      },
+      "LibraryTemplate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LibraryStatus",
+            "default": "draft"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Description"
+          },
+          "family": {
+            "$ref": "#/components/schemas/RoleFamily"
+          },
+          "level": {
+            "$ref": "#/components/schemas/RoleLevel"
+          },
+          "duration_min": {
+            "type": "integer",
+            "maximum": 45.0,
+            "minimum": 10.0,
+            "title": "Duration Min"
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateCompetency"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Competencies"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuestion"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Questions"
+          },
+          "screening": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "type": "array",
+            "title": "Screening"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "family",
+          "level",
+          "duration_min",
+          "competencies",
+          "questions"
+        ],
+        "title": "LibraryTemplate"
+      },
+      "PlanWithReport": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/InterviewPlan"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ValidationReport"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "report"
+        ],
+        "title": "PlanWithReport"
+      },
+      "Probe": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ProbeType"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "Probe"
+      },
+      "ProbeType": {
+        "type": "string",
+        "enum": [
+          "ownership",
+          "specificity",
+          "outcome",
+          "reasoning",
+          "trade_off",
+          "follow_through",
+          "clarify",
+          "scaffold"
+        ],
+        "title": "ProbeType"
+      },
+      "Question": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "library_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Ref"
+          },
+          "competency_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,63}$"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Competency Ids",
+            "description": "Primary competency first"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "source": {
+            "$ref": "#/components/schemas/QuestionSource",
+            "default": "recruiter"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Text"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Variants"
+          },
+          "must_cover": {
+            "type": "boolean",
+            "title": "Must Cover",
+            "default": true
+          },
+          "time_alloc_s": {
+            "type": "integer",
+            "maximum": 900.0,
+            "minimum": 60.0,
+            "title": "Time Alloc S"
+          },
+          "difficulty": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Difficulty",
+            "default": 2
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/Probe"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Probes"
+          },
+          "expected_signals": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{1,4}[+-][0-9]{1,2}$"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Expected Signals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "competency_ids",
+          "type",
+          "text",
+          "time_alloc_s"
+        ],
+        "title": "Question"
+      },
+      "QuestionSource": {
+        "type": "string",
+        "enum": [
+          "library",
+          "ai_generated",
+          "recruiter"
+        ],
+        "title": "QuestionSource"
+      },
+      "QuestionType": {
+        "type": "string",
+        "enum": [
+          "behavioural",
+          "situational",
+          "technical_verbal",
+          "project_deep_dive",
+          "motivation"
+        ],
+        "title": "QuestionType"
+      },
+      "Readiness": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database"
+        ],
+        "title": "Readiness"
+      },
+      "ReschedulePolicy": {
+        "properties": {
+          "max_self_serve": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Max Self Serve",
+            "default": 2
+          },
+          "cutoff_minutes": {
+            "type": "integer",
+            "maximum": 10080.0,
+            "minimum": 0.0,
+            "title": "Cutoff Minutes",
+            "default": 60
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReschedulePolicy"
+      },
+      "ResumeSlot": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "competency_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Competency Id"
+          },
+          "time_alloc_s": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 120.0,
+            "title": "Time Alloc S"
+          },
+          "fallback_question_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Fallback Question Id",
+            "description": "Asked instead when there is no résumé or the candidate declines tailoring"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "competency_id",
+          "time_alloc_s",
+          "fallback_question_id"
+        ],
+        "title": "ResumeSlot",
+        "description": "A per-candidate question generated from the résumé before the interview starts."
+      },
+      "Role": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "family": {
+            "$ref": "#/components/schemas/RoleFamily"
+          },
+          "level": {
+            "$ref": "#/components/schemas/RoleLevel"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Languages"
+          },
+          "duration_min": {
+            "type": "integer",
+            "maximum": 45.0,
+            "minimum": 10.0,
+            "title": "Duration Min",
+            "default": 25
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "family",
+          "level"
+        ],
+        "title": "Role"
+      },
+      "RoleFamily": {
+        "type": "string",
+        "enum": [
+          "software_engineering",
+          "customer_support",
+          "campus_fresher"
+        ],
+        "title": "RoleFamily"
+      },
+      "RoleLevel": {
+        "type": "string",
+        "enum": [
+          "sde1",
+          "sde2",
+          "sde3",
+          "support_l1",
+          "support_l2",
+          "fresher"
+        ],
+        "title": "RoleLevel"
+      },
+      "Scheduling": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/SchedulingMode",
+            "default": "self_book"
+          },
+          "start_window_min": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Start Window Min",
+            "default": 15
+          },
+          "late_grace_min": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Late Grace Min",
+            "default": 10
+          },
+          "reschedule": {
+            "$ref": "#/components/schemas/ReschedulePolicy"
+          },
+          "min_notice_business_days": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Min Notice Business Days",
+            "default": 0
+          },
+          "allow_start_now": {
+            "type": "boolean",
+            "title": "Allow Start Now",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Scheduling",
+        "description": "Defaults from decisions.md Q6."
+      },
+      "SchedulingMode": {
+        "type": "string",
+        "enum": [
+          "self_book",
+          "assigned",
+          "open_window"
+        ],
+        "title": "SchedulingMode"
+      },
+      "ScreeningAnswerType": {
+        "type": "string",
+        "enum": [
+          "enum",
+          "boolean",
+          "number",
+          "text"
+        ],
+        "title": "ScreeningAnswerType"
+      },
+      "ScreeningQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Id"
+          },
+          "library_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Ref"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Text"
+          },
+          "answer_type": {
+            "$ref": "#/components/schemas/ScreeningAnswerType"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Options"
+          },
+          "flag_if": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Flag If",
+            "description": "Answers that raise a knock-out flag for human review"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "answer_type"
+        ],
+        "title": "ScreeningQuestion",
+        "description": "Eligibility fact (notice period, location...). Never scored; flags never auto-reject."
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "error",
+          "warning"
+        ],
+        "title": "Severity"
+      },
+      "Signal": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z]{1,4}[+-][0-9]{1,2}$",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "Signal",
+        "description": "An observable thing a good (``+``) or weak (``-``) answer contains."
+      },
+      "TemplateCompetency": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Ref",
+            "description": "Library competency id"
+          },
+          "weight": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight"
+          },
+          "must_pass": {
+            "type": "boolean",
+            "title": "Must Pass",
+            "default": false
+          },
+          "job_relatedness": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Job Relatedness"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "weight",
+          "job_relatedness"
+        ],
+        "title": "TemplateCompetency"
+      },
+      "TemplateQuestion": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Ref",
+            "description": "Library question id"
+          },
+          "must_cover": {
+            "type": "boolean",
+            "title": "Must Cover",
+            "default": true
+          },
+          "time_alloc_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 900.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Alloc S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "title": "TemplateQuestion"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValidationReport": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ok",
+          "issues"
+        ],
+        "title": "ValidationReport"
+      }
+    }
+  }
+}

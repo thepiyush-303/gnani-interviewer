@@ -1,0 +1,691 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.gnani-interviewer.local/interview-plan.v1.json",
+  "$defs": {
+    "Anchors": {
+      "additionalProperties": false,
+      "description": "Behaviourally anchored rating scale, levels 1 to 4 (decisions.md Q4).",
+      "properties": {
+        "below_bar": {
+          "description": "Level 1",
+          "maxLength": 600,
+          "minLength": 10,
+          "title": "Below Bar",
+          "type": "string"
+        },
+        "partially_meets": {
+          "description": "Level 2",
+          "maxLength": 600,
+          "minLength": 10,
+          "title": "Partially Meets",
+          "type": "string"
+        },
+        "meets": {
+          "description": "Level 3",
+          "maxLength": 600,
+          "minLength": 10,
+          "title": "Meets",
+          "type": "string"
+        },
+        "exceeds": {
+          "description": "Level 4",
+          "maxLength": 600,
+          "minLength": 10,
+          "title": "Exceeds",
+          "type": "string"
+        }
+      },
+      "required": [
+        "below_bar",
+        "partially_meets",
+        "meets",
+        "exceeds"
+      ],
+      "title": "Anchors",
+      "type": "object"
+    },
+    "Competency": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "library_ref": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. core.ownership@1; null when custom",
+          "title": "Library Ref"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 3,
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "maxLength": 500,
+          "minLength": 10,
+          "title": "Definition",
+          "type": "string"
+        },
+        "weight": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "must_pass": {
+          "default": false,
+          "title": "Must Pass",
+          "type": "boolean"
+        },
+        "job_relatedness": {
+          "description": "Why this competency matters for this job, ideally quoting the JD",
+          "maxLength": 500,
+          "minLength": 10,
+          "title": "Job Relatedness",
+          "type": "string"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "maxItems": 12,
+          "minItems": 2,
+          "title": "Signals",
+          "type": "array"
+        },
+        "anchors": {
+          "$ref": "#/$defs/Anchors"
+        },
+        "insufficient_evidence": {
+          "maxLength": 400,
+          "minLength": 10,
+          "title": "Insufficient Evidence",
+          "type": "string"
+        },
+        "do_not_consider": {
+          "items": {
+            "$ref": "#/$defs/DoNotConsider"
+          },
+          "title": "Do Not Consider",
+          "type": "array"
+        },
+        "language_skill": {
+          "default": false,
+          "description": "Explicit language-skill competency: high bias risk, always human-reviewed",
+          "title": "Language Skill",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "definition",
+        "weight",
+        "job_relatedness",
+        "signals",
+        "anchors",
+        "insufficient_evidence"
+      ],
+      "title": "Competency",
+      "type": "object"
+    },
+    "DoNotConsider": {
+      "enum": [
+        "accent",
+        "grammar",
+        "filler_words",
+        "answer_length",
+        "tone_of_voice",
+        "pace",
+        "nervousness",
+        "vocabulary"
+      ],
+      "title": "DoNotConsider",
+      "type": "string"
+    },
+    "InterviewSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "max_probes": {
+          "default": 2,
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Max Probes",
+          "type": "integer"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voice"
+        },
+        "warmup": {
+          "default": true,
+          "title": "Warmup",
+          "type": "boolean"
+        },
+        "practice_question": {
+          "default": true,
+          "title": "Practice Question",
+          "type": "boolean"
+        },
+        "candidate_qa": {
+          "default": true,
+          "title": "Candidate Qa",
+          "type": "boolean"
+        }
+      },
+      "title": "InterviewSettings",
+      "type": "object"
+    },
+    "Probe": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ProbeType"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 5,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "Probe",
+      "type": "object"
+    },
+    "ProbeType": {
+      "enum": [
+        "ownership",
+        "specificity",
+        "outcome",
+        "reasoning",
+        "trade_off",
+        "follow_through",
+        "clarify",
+        "scaffold"
+      ],
+      "title": "ProbeType",
+      "type": "string"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "library_ref": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Library Ref"
+        },
+        "competency_ids": {
+          "description": "Primary competency first",
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Competency Ids",
+          "type": "array"
+        },
+        "type": {
+          "$ref": "#/$defs/QuestionType"
+        },
+        "source": {
+          "$ref": "#/$defs/QuestionSource",
+          "default": "recruiter"
+        },
+        "text": {
+          "maxLength": 400,
+          "minLength": 10,
+          "title": "Text",
+          "type": "string"
+        },
+        "variants": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Variants",
+          "type": "array"
+        },
+        "must_cover": {
+          "default": true,
+          "title": "Must Cover",
+          "type": "boolean"
+        },
+        "time_alloc_s": {
+          "maximum": 900,
+          "minimum": 60,
+          "title": "Time Alloc S",
+          "type": "integer"
+        },
+        "difficulty": {
+          "default": 2,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Difficulty",
+          "type": "integer"
+        },
+        "probes": {
+          "items": {
+            "$ref": "#/$defs/Probe"
+          },
+          "maxItems": 6,
+          "title": "Probes",
+          "type": "array"
+        },
+        "expected_signals": {
+          "items": {
+            "pattern": "^[A-Z]{1,4}[+-][0-9]{1,2}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Expected Signals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "competency_ids",
+        "type",
+        "text",
+        "time_alloc_s"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "QuestionSource": {
+      "enum": [
+        "library",
+        "ai_generated",
+        "recruiter"
+      ],
+      "title": "QuestionSource",
+      "type": "string"
+    },
+    "QuestionType": {
+      "enum": [
+        "behavioural",
+        "situational",
+        "technical_verbal",
+        "project_deep_dive",
+        "motivation"
+      ],
+      "title": "QuestionType",
+      "type": "string"
+    },
+    "ReschedulePolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "max_self_serve": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Max Self Serve",
+          "type": "integer"
+        },
+        "cutoff_minutes": {
+          "default": 60,
+          "maximum": 10080,
+          "minimum": 0,
+          "title": "Cutoff Minutes",
+          "type": "integer"
+        }
+      },
+      "title": "ReschedulePolicy",
+      "type": "object"
+    },
+    "ResumeSlot": {
+      "additionalProperties": false,
+      "description": "A per-candidate question generated from the résumé before the interview starts.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "competency_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Competency Id",
+          "type": "string"
+        },
+        "time_alloc_s": {
+          "maximum": 600,
+          "minimum": 120,
+          "title": "Time Alloc S",
+          "type": "integer"
+        },
+        "fallback_question_id": {
+          "description": "Asked instead when there is no résumé or the candidate declines tailoring",
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Fallback Question Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "competency_id",
+        "time_alloc_s",
+        "fallback_question_id"
+      ],
+      "title": "ResumeSlot",
+      "type": "object"
+    },
+    "Role": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 120,
+          "minLength": 3,
+          "title": "Title",
+          "type": "string"
+        },
+        "family": {
+          "$ref": "#/$defs/RoleFamily"
+        },
+        "level": {
+          "$ref": "#/$defs/RoleLevel"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "languages": {
+          "items": {
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Languages",
+          "type": "array"
+        },
+        "duration_min": {
+          "default": 25,
+          "maximum": 45,
+          "minimum": 10,
+          "title": "Duration Min",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "title",
+        "family",
+        "level"
+      ],
+      "title": "Role",
+      "type": "object"
+    },
+    "RoleFamily": {
+      "enum": [
+        "software_engineering",
+        "customer_support",
+        "campus_fresher"
+      ],
+      "title": "RoleFamily",
+      "type": "string"
+    },
+    "RoleLevel": {
+      "enum": [
+        "sde1",
+        "sde2",
+        "sde3",
+        "support_l1",
+        "support_l2",
+        "fresher"
+      ],
+      "title": "RoleLevel",
+      "type": "string"
+    },
+    "Scheduling": {
+      "additionalProperties": false,
+      "description": "Defaults from decisions.md Q6.",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/SchedulingMode",
+          "default": "self_book"
+        },
+        "start_window_min": {
+          "default": 15,
+          "maximum": 60,
+          "minimum": 5,
+          "title": "Start Window Min",
+          "type": "integer"
+        },
+        "late_grace_min": {
+          "default": 10,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Late Grace Min",
+          "type": "integer"
+        },
+        "reschedule": {
+          "$ref": "#/$defs/ReschedulePolicy"
+        },
+        "min_notice_business_days": {
+          "default": 0,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Min Notice Business Days",
+          "type": "integer"
+        },
+        "allow_start_now": {
+          "default": true,
+          "title": "Allow Start Now",
+          "type": "boolean"
+        }
+      },
+      "title": "Scheduling",
+      "type": "object"
+    },
+    "SchedulingMode": {
+      "enum": [
+        "self_book",
+        "assigned",
+        "open_window"
+      ],
+      "title": "SchedulingMode",
+      "type": "string"
+    },
+    "ScreeningAnswerType": {
+      "enum": [
+        "enum",
+        "boolean",
+        "number",
+        "text"
+      ],
+      "title": "ScreeningAnswerType",
+      "type": "string"
+    },
+    "ScreeningQuestion": {
+      "additionalProperties": false,
+      "description": "Eligibility fact (notice period, location...). Never scored; flags never auto-reject.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "library_ref": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Library Ref"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 5,
+          "title": "Text",
+          "type": "string"
+        },
+        "answer_type": {
+          "$ref": "#/$defs/ScreeningAnswerType"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Options",
+          "type": "array"
+        },
+        "flag_if": {
+          "description": "Answers that raise a knock-out flag for human review",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Flag If",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "answer_type"
+      ],
+      "title": "ScreeningQuestion",
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "description": "An observable thing a good (``+``) or weak (``-``) answer contains.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Z]{1,4}[+-][0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 5,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Signal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "role": {
+      "$ref": "#/$defs/Role"
+    },
+    "competencies": {
+      "items": {
+        "$ref": "#/$defs/Competency"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Competencies",
+      "type": "array"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/Question"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Questions",
+      "type": "array"
+    },
+    "resume_slots": {
+      "items": {
+        "$ref": "#/$defs/ResumeSlot"
+      },
+      "maxItems": 2,
+      "title": "Resume Slots",
+      "type": "array"
+    },
+    "screening": {
+      "items": {
+        "$ref": "#/$defs/ScreeningQuestion"
+      },
+      "maxItems": 10,
+      "title": "Screening",
+      "type": "array"
+    },
+    "settings": {
+      "$ref": "#/$defs/InterviewSettings"
+    },
+    "scheduling": {
+      "$ref": "#/$defs/Scheduling"
+    },
+    "consent_profile": {
+      "default": "india_default@1",
+      "maxLength": 60,
+      "title": "Consent Profile",
+      "type": "string"
+    }
+  },
+  "required": [
+    "role",
+    "competencies",
+    "questions"
+  ],
+  "title": "InterviewPlan",
+  "type": "object"
+}

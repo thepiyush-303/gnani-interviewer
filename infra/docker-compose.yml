@@ -1,0 +1,55 @@
+# UNTESTED: written without Docker available on the development machine. The supported
+# local setup today is native Postgres (see README). Redis and MinIO are not used yet:
+# they are here for Phase 3+ (session state, queues) and Phase 4+ (recordings).
+#
+#   docker compose -f infra/docker-compose.yml up -d
+#
+# Then in .env (the superuser `interviewer` acts as the owner role):
+#   DATABASE_URL_OWNER=postgresql+psycopg://interviewer:interviewer-dev@127.0.0.1:5432/interviewer
+#   DATABASE_URL_APP=postgresql+asyncpg://interviewer_app:<from make env>@127.0.0.1:5432/interviewer
+# and run `make db-setup migrate`.
+
+name: interviewer
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: interviewer
+      POSTGRES_PASSWORD: interviewer-dev
+      POSTGRES_DB: interviewer
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U interviewer -d interviewer"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: interviewer
+      MINIO_ROOT_PASSWORD: interviewer-dev
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  postgres-data:
+  minio-data:

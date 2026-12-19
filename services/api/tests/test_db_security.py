@@ -1,0 +1,213 @@
+"""Tenant isolation (ADR 0004) and append-only tables (ADR 0006), tested at the database."""
+
+from __future__ import annotations
+
+import uuid
+
+import psycopg
+import pytest
+from psycopg import errors
+from tests.conftest import Db, app_tx, owner_conn
+
+
+def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
+    org = uuid.uuid4()
+    conn.execute(
+        "INSERT INTO organizations (id, name, slug) VALUES (%s, %s, %s)",
+        (org, f"Org {label}", f"{label}-{org.hex[:8]}"),
+    )
+    conn.execute(
+        "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, %s, %s, %s)",
+        (org, f"Role at {label}", "software_engineering", "sde2"),
+    )
+    conn.execute(
+        "INSERT INTO candidates (org_id, email_enc, email_bidx) VALUES (%s, %s, %s)",
+        (org, b"\x01enc", uuid.uuid4().bytes),
+    )
+    conn.execute(
+        "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'system', 'seeded')",
+        (org,),
+    )
+    return org
+
+
+@pytest.fixture
+def orgs(db: Db) -> tuple[uuid.UUID, uuid.UUID]:
+    with owner_conn(db) as conn:
+        return seed_org(conn, "a"), seed_org(conn, "b")
+
+
+TENANT_SELECTS = {
+    "organizations": "SELECT id FROM organizations WHERE id = ANY(%s)",
+    "interviews": "SELECT org_id FROM interviews WHERE org_id = ANY(%s)",
+    "candidates": "SELECT org_id FROM candidates WHERE org_id = ANY(%s)",
+    "audit_logs": "SELECT org_id FROM audit_logs WHERE org_id = ANY(%s)",
+}
+
+
+@pytest.mark.parametrize("table", list(TENANT_SELECTS))
+def test_tenant_sees_only_its_own_rows(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID], table: str
+) -> None:
+    a, b = orgs
+    with app_tx(db, a) as conn:
+        rows = conn.execute(TENANT_SELECTS[table], ([a, b],)).fetchall()
+    assert rows and {r[0] for r in rows} == {a}
+
+
+@pytest.mark.parametrize("table", list(TENANT_SELECTS))
+def test_no_org_context_sees_nothing(db: Db, orgs: tuple[uuid.UUID, uuid.UUID], table: str) -> None:
+    with app_tx(db, None) as conn:
+        assert conn.execute(TENANT_SELECTS[table], (list(orgs),)).fetchall() == []
+
+
+def test_cannot_insert_into_another_org(db: Db, orgs: tuple[uuid.UUID, uuid.UUID]) -> None:
+    a, b = orgs
+    with app_tx(db, a) as conn, pytest.raises(errors.InsufficientPrivilege):
+        conn.execute(
+            "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, 'x', 'y', 'z')",
+            (b,),
+        )
+
+
+def test_cannot_update_another_orgs_rows(db: Db, orgs: tuple[uuid.UUID, uuid.UUID]) -> None:
+    a, b = orgs
+    with app_tx(db, a) as conn:
+        cur = conn.execute("UPDATE interviews SET title = 'hijacked' WHERE org_id = %s", (b,))
+        assert cur.rowcount == 0
+
+
+def test_cannot_move_a_row_to_another_org(db: Db, orgs: tuple[uuid.UUID, uuid.UUID]) -> None:
+    a, b = orgs
+    with app_tx(db, a) as conn, pytest.raises(errors.InsufficientPrivilege):
+        conn.execute("UPDATE interviews SET org_id = %s WHERE org_id = %s", (b, a))
+
+
+def test_platform_notice_readable_but_not_writable(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    a, _ = orgs
+    version = uuid.uuid4().int % 1_000_000
+    with owner_conn(db) as conn:
+        notice = conn.execute(
+            "INSERT INTO notice_versions (org_id, consent_profile, locale, version, body_md, "
+            "sha256, items) VALUES (NULL, 'india_default@1', 'en-IN', %s, 'draft', 'x', '[]') "
+            "RETURNING id",
+            (version,),
+        ).fetchone()
+    assert notice is not None
+    with app_tx(db, a) as conn:
+        visible = conn.execute("SELECT id FROM notice_versions WHERE id = %s", (notice[0],))
+        assert visible.fetchone() is not None
+    with app_tx(db, a) as conn, pytest.raises(errors.InsufficientPrivilege):
+        conn.execute(
+            "INSERT INTO notice_versions (org_id, consent_profile, locale, version, body_md, "
+            "sha256, items) VALUES (NULL, 'india_default@1', 'en-IN', %s, 'x', 'x', '[]')",
+            (version + 1,),
+        )
+
+
+def test_platform_audit_event_writable_but_not_readable(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    a, _ = orgs
+    marker = f"login.failed.{uuid.uuid4().hex}"
+    with psycopg.connect(db.app_dsn) as conn:
+        conn.execute("SELECT set_config('app.org_id', %s, true)", (str(a),))
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (NULL, 'system', %s)",
+            (marker,),
+        )
+        assert (
+            conn.execute("SELECT 1 FROM audit_logs WHERE action = %s", (marker,)).fetchall() == []
+        )
+        conn.commit()
+    with owner_conn(db) as conn:
+        assert conn.execute("SELECT 1 FROM audit_logs WHERE action = %s", (marker,)).fetchone()
+
+
+def test_runtime_role_cannot_bypass_rls_or_touch_migrations(db: Db) -> None:
+    with app_tx(db, None) as conn:
+        row = conn.execute(
+            "SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = current_user"
+        ).fetchone()
+        assert row == (False, False)
+    with app_tx(db, None) as conn, pytest.raises(errors.InsufficientPrivilege):
+        conn.execute("SELECT * FROM alembic_version")
+
+
+# --- append-only and immutable tables -------------------------------------------------
+
+
+def _consent_fixture(conn: psycopg.Connection, org: uuid.UUID) -> uuid.UUID:
+    cand = conn.execute("SELECT id FROM candidates WHERE org_id = %s", (org,)).fetchone()
+    notice = conn.execute(
+        "INSERT INTO notice_versions (org_id, consent_profile, locale, version, body_md, sha256, "
+        "items) VALUES (%s, 'india_default@1', 'en-IN', 1, 'draft', 'x', '[]') RETURNING id",
+        (org,),
+    ).fetchone()
+    assert cand is not None and notice is not None
+    row = conn.execute(
+        "INSERT INTO consents (org_id, candidate_id, notice_version_id, kind, items, method, "
+        "locale) VALUES (%s, %s, %s, 'grant', '[]', 'checkbox', 'en-IN') RETURNING id",
+        (org, cand[0], notice[0]),
+    ).fetchone()
+    assert row is not None
+    return uuid.UUID(str(row[0]))
+
+
+def _version_fixture(conn: psycopg.Connection, org: uuid.UUID) -> uuid.UUID:
+    interview = conn.execute("SELECT id FROM interviews WHERE org_id = %s", (org,)).fetchone()
+    assert interview is not None
+    row = conn.execute(
+        "INSERT INTO interview_versions (org_id, interview_id, version_no, plan, "
+        "plan_schema_version, plan_sha256) VALUES (%s, %s, 1, '{}', 1, 'x') RETURNING id",
+        (org, interview[0]),
+    ).fetchone()
+    assert row is not None
+    return uuid.UUID(str(row[0]))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE audit_logs SET action = 'tampered' WHERE org_id = %(org)s",
+        "DELETE FROM audit_logs WHERE org_id = %(org)s",
+        "UPDATE consents SET kind = 'withdraw' WHERE id = %(consent)s",
+        "DELETE FROM consents WHERE id = %(consent)s",
+        "UPDATE interview_versions SET plan = '{\"x\": 1}' WHERE id = %(version)s",
+        "DELETE FROM interview_versions WHERE id = %(version)s",
+        "TRUNCATE audit_logs",
+    ],
+)
+def test_append_only_even_for_the_owner(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID], statement: str
+) -> None:
+    a, _ = orgs
+    with owner_conn(db) as conn:
+        params = {
+            "org": a,
+            "consent": _consent_fixture(conn, a),
+            "version": _version_fixture(conn, a),
+        }
+        with pytest.raises(errors.RaiseException, match="append-only"):
+            conn.execute(statement, params)
+
+
+def test_runtime_role_has_no_update_rights_on_audit(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    a, _ = orgs
+    with app_tx(db, a) as conn, pytest.raises(errors.InsufficientPrivilege):
+        conn.execute("UPDATE audit_logs SET action = 'x' WHERE org_id = %s", (a,))
+
+
+def test_inserts_still_work(db: Db, orgs: tuple[uuid.UUID, uuid.UUID]) -> None:
+    a, _ = orgs
+    with app_tx(db, a) as conn:
+        conn.execute(
+            "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'user', 'viewed')",
+            (a,),
+        )
+        count = conn.execute("SELECT count(*) FROM audit_logs WHERE org_id = %s", (a,)).fetchone()
+        assert count is not None and count[0] == 2

@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/ts-client
+
+# Native build scripts pnpm may run (moved here from create-next-app's per-app file).
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

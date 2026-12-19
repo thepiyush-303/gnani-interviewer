@@ -1,0 +1,159 @@
+# Question bank: software engineering. decisions.md Q3.
+
+- id: td_tool_internals
+  competency_ids: [technical_depth]
+  type: technical_verbal
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 270
+  text: Pick a technology you have used a lot, such as a database, framework or message queue. How does it work under the hood?
+  variants:
+    - Choose a tool from your main stack that you know well. Explain how it works internally.
+  probes:
+    - type: reasoning
+      text: Why was it chosen over the alternatives?
+    - type: specificity
+      text: Where have you seen it struggle or break?
+    - type: scaffold
+      text: Let's narrow it down. What happens inside it when it receives a request?
+  expected_signals: ["TD+1", "TD+2", "TD+3", "TD+4"]
+
+- id: td_tradeoff_choice
+  competency_ids: [technical_depth]
+  type: technical_verbal
+  bands: [mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a technical choice you made between two tools or approaches. What made you choose one over the other?
+  variants:
+    - Describe a time you had to pick between two technologies. How did you decide?
+  probes:
+    - type: trade_off
+      text: What did you give up with that choice?
+    - type: outcome
+      text: Looking back, how did the choice work out?
+  expected_signals: ["TD+2", "TD+3"]
+
+- id: sd_notification_service
+  competency_ids: [system_design]
+  type: technical_verbal
+  bands: [mid, senior]
+  difficulty: 2
+  default_time_alloc_s: 300
+  text: How would you design a service that sends order confirmation messages to customers by email and SMS?
+  variants:
+    - How would you design a service that sends appointment reminders to users by email and SMS?
+  probes:
+    - type: specificity
+      text: What happens if the SMS provider is down for ten minutes?
+    - type: reasoning
+      text: Roughly how many messages per second would you plan for, and why?
+    - type: trade_off
+      text: What would you change if the volume grew ten times?
+  expected_signals: ["SD+1", "SD+2", "SD+3", "SD+4", "SD+5"]
+
+- id: sd_link_shortener
+  competency_ids: [system_design]
+  type: technical_verbal
+  bands: [mid, senior]
+  difficulty: 2
+  default_time_alloc_s: 300
+  text: How would you design a link-shortening service that turns long web addresses into short ones?
+  variants:
+    - How would you design a service that gives every long URL a short, shareable code?
+  probes:
+    - type: specificity
+      text: How would the short codes be generated without collisions?
+    - type: reasoning
+      text: How would you handle a very popular link that gets most of the traffic?
+  expected_signals: ["SD+1", "SD+2", "SD+3", "SD+5"]
+
+- id: db_hardest_bug
+  competency_ids: [debugging]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about the hardest bug you have tracked down. How did you find the cause?
+  variants:
+    - Describe a bug that took you a long time to fix. How did you work out what was wrong?
+  probes:
+    - type: specificity
+      text: What evidence did you look at first?
+    - type: outcome
+      text: How did you confirm the fix worked?
+    - type: follow_through
+      text: What did you do so it would not happen again?
+  expected_signals: ["DB+1", "DB+2", "DB+3", "DB+4"]
+
+- id: db_slow_endpoint
+  competency_ids: [debugging]
+  type: situational
+  bands: [mid, senior]
+  default_time_alloc_s: 240
+  text: Imagine an API endpoint that was fast yesterday is slow today. How would you find out why?
+  variants:
+    - Suppose a page that used to load quickly now takes ten seconds. How would you investigate?
+  probes:
+    - type: reasoning
+      text: What would you check first, and why?
+    - type: specificity
+      text: What would you do if the database looks normal?
+  expected_signals: ["DB+1", "DB+2", "DB+3"]
+
+- id: cq_what_to_test
+  competency_ids: [code_quality]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: How do you decide what to test in code you write?
+  variants:
+    - When you finish writing a feature, how do you decide which tests it needs?
+  probes:
+    - type: specificity
+      text: Can you give an example of a test that caught a real problem?
+    - type: reasoning
+      text: What do you choose not to test?
+  expected_signals: ["CQ+1", "CQ+2"]
+
+- id: cq_review_feedback
+  competency_ids: [code_quality]
+  type: behavioural
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a piece of code review feedback that changed how you write code. What was it?
+  variants:
+    - Describe a review comment on your code that taught you something. What did you change?
+  probes:
+    - type: specificity
+      text: What did the code look like before and after?
+    - type: reasoning
+      text: Why was the new way better?
+  expected_signals: ["CQ+2", "CQ+3"]
+
+- id: tc_explain_api
+  competency_ids: [technical_communication]
+  type: situational
+  bands: [entry, mid, senior]
+  default_time_alloc_s: 180
+  text: How would you explain what an API is to someone who has never written code?
+  variants:
+    - How would you explain what a database does to a friend who does not work in tech?
+  probes:
+    - type: clarify
+      text: How would you check that they understood?
+    - type: scaffold
+      text: Could you use an everyday example?
+  expected_signals: ["TC+1", "TC+2", "TC+3"]
+
+- id: tc_explain_to_stakeholder
+  competency_ids: [technical_communication]
+  type: behavioural
+  bands: [mid, senior]
+  default_time_alloc_s: 240
+  text: Tell me about a time you had to explain a technical problem or decision to a non-technical person. How did you do it?
+  variants:
+    - Describe a time you explained a technical trade-off to a manager or customer. How did you approach it?
+  probes:
+    - type: specificity
+      text: What did you leave out, and why?
+    - type: outcome
+      text: What did they decide after your explanation?
+  expected_signals: ["TC+1", "TC+2", "TC+3"]
