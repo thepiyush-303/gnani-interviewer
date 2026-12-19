@@ -27,6 +27,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q12 | How is scoring done while building the plan, and what is in the library? | No scoring yet: the plan holds the marking scheme (signals, anchors, weights); scores come after the interview, per competency; the library has 18 competencies and 36 questions for 3 role families | Answered (2026-12-19) |
 | Q13 | What is ts-client and why keep Python and TypeScript in sync? | Generated TypeScript copy of the Python plan definitions plus a typed API helper, so the website can't drift from the backend | Answered (2026-12-19) |
 | Q14 | What do the ID formats, signals, "no unknown fields" and library checks mean? Library and template structure? | ID and signal rules, typo rejection, two rounds of library checks, and field-by-field structure of competencies, questions, screening and templates | Answered (2026-12-19) |
+| Q15 | Phase 1a decisions: login, team, interviews, editor, publishing | Magic link plus dev-only demo buttons, self-serve sign-up plus a demo company, 4 roles, full section editor with live checker, shadcn/ui, per-warning acknowledgement, autosave, new version on re-publish; D12–D18 added while designing and building (see also "What's built (Phase 1a)") | Decided (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -1719,3 +1720,146 @@ Its screening items: notice period, work location, work authorisation and expect
 5. Return the finished plan, plus the checker's report on it.
 
 The recruiter now owns this plan and can change anything: weights, questions, time, or adding their own questions. Every change is re-checked by the plan checker before publishing.
+
+---
+
+## Q15. Phase 1a decisions: recruiter login, team, interviews, editor and publishing
+
+_Decided 2026-12-19, by your answers. Nothing here was chosen without asking you._
+
+### Scope of this step
+
+**Phase 1a:**
+- login;
+- company (organisation) and team;
+- creating an interview from a template or from blank;
+- the full plan editor with the live checker;
+- publishing frozen versions;
+- the audit log.
+
+**Not in 1a:**
+- **The AI assistant** (job description → draft plan, chat edits) is **Phase 1b**. It starts once Claude credentials are set up on your machine.
+- **Test drive** (SET-14) waits until voice exists (Phase 3 or later).
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D1 | Scope | Phase 1a first; the AI assistant follows as Phase 1b |
+| D2 | Login | **Email magic link:** type your email, click a one-time link. **Plus development-only demo buttons** so features can be tried without logging in by email every time. The demo buttons get removed later. |
+| D3 | New companies | **Self-serve sign-up:** the first person creates the company workspace and becomes its Admin. **Plus a demo company** already filled with data, for fast development. |
+| D4 | Demo buttons | One button per role: "Log in as Admin / Recruiter / Hiring Manager / Viewer". The demo company has those 4 users and 3 interviews: one draft, one published, one closed. **They work only when `ENVIRONMENT=dev`; the API refuses them anywhere else.** |
+| D5 | Permissions | **Admin:** everything, including team and company settings. **Recruiter:** create, edit, publish and close interviews. **Hiring Manager:** view interviews (later also approve plans and decide on candidates). **Viewer/Auditor:** read-only, including the audit log. |
+| D6 | Plan editor | **Full section editor:** a form for every part of the plan (role and timing, competencies with weights, must-pass, signals and the 4 level descriptions, questions with probes, time and must-cover, screening, settings). The checker runs as you type and shows problems next to the field. |
+| D7 | Look and components | **shadcn/ui** on top of Tailwind |
+| D8 | Publish rule | Errors block publishing. **Each warning needs its own "I've reviewed this" tick.** The ticks are saved in the audit log with the version. |
+| D9 | Editing after publish | Edits go into a new draft; publishing again creates version 2. Version 1 stays frozen, and anything already using it keeps using it. |
+| D10 | Saving | **Autosave** about 2 seconds after you stop typing. If a teammate saved a newer copy, you see "someone else changed this, reload" instead of overwriting their work. The audit log records one "draft edited" entry per person per 15 minutes, plus every publish and close. |
+| D11 | Staying signed in | Magic links expire after 15 minutes and work once. Sessions end after **7 days without use**, and always after **30 days**. Signing out ends that device's session only. |
+
+### Technical defaults (accepted as a group)
+
+| # | Default |
+| --- | --- |
+| T1 | Login lives in the API. A session is a random token, stored only as a hash in Postgres and sent to the browser as an httpOnly cookie, which page scripts can't read. |
+| T2 | Browser → Next.js → API, on one address, so the API is never called from the browser directly. Changes are refused unless they come from our own website (an Origin check, against cross-site request forgery). |
+| T3 | Emails (magic links, team invites) go to a **developer outbox page** and the terminal. A real provider (Resend or Amazon SES) will be chosen later. |
+| T4 | Magic-link requests are limited to 5 per email and 20 per IP address per hour (counted in Postgres; Redis later). |
+| T5 | Team invites: an Admin enters an email and a role; the link is valid for 7 days. One person can belong to several companies, with a company switcher. |
+| T6 | Interview fields: title, department, location or remote, job description (kept for the AI assistant in 1b), plus the plan. |
+| T7 | Statuses: draft → published → closed. Closing is final in 1a. |
+| T8 | Test drive waits for voice (Phase 3 or later). |
+| T9 | Work happens on a new git branch, `phase-1a-recruiter-setup`. No commits unless you ask. |
+
+
+### Further decisions (asked while designing, 2026-12-19)
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D12 | Audit log access | **Admin and Viewer/Auditor only.** Recruiters and Hiring Managers don't see the log. |
+| D13 | Reworded library questions | When a recruiter changes a library question's wording, its source becomes **"recruiter"**, with a note "adapted from library question X". The library wording was reviewed; the new wording wasn't. |
+| D14 | Magic link click | The link opens a page "Sign in as you@company.com" with a **Continue** button, so email security scanners that open links automatically can't use up the one-time link. |
+| D15 | Safety rules | (a) The last Admin of a company can't be removed or demoted. (b) Publishing when nothing changed since the last version is refused. (c) Only published interviews can be closed; drafts stay until an archive feature arrives. (d) A removed teammate loses access to that company immediately. |
+
+### Decisions asked while building (2026-12-19)
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D16 | Visitor IP address | **Trust only our own proxy.** The end-to-end test showed that Next.js passes on an `X-Forwarded-For` header the visitor wrote themselves, so a visitor could fake their IP, get around the "20 per IP per hour" limit (T4) and put a false address in the audit log. Now a website setting, `TRUSTED_PROXY_HOPS`, says how many proxies (load balancer, CDN) sit in front of the site, and the website passes on only the address our own proxy added. **Production must run behind such a proxy, with the setting filled in** (usually 1). On your own machine it is 0 and works as before. |
+| D17 | Own account on the Team page | **Hidden for your own row.** Your row shows your role as plain text, with no Remove button; another Admin must change it. This prevents locking yourself out by accident. The API still refuses to demote or remove the last Admin (D15 a). |
+| D18 | Removing a competency that questions use | **Unlink after a confirm box.** The box says how many questions use it. Those questions stop referring to it, and the signals from it are removed from them. A question left with no competency shows an error until one is picked. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **shadcn/ui setup (D7) used the tool's own defaults:** the "base-nova" style, built on the Base UI component library; the Geist font, downloaded when the site is built and served from our own site, so visitors' browsers never contact Google; and the small `cn` helper package published by the shadcn team.
+- **IP addresses written in IPv6 form, like `::ffff:127.0.0.1`, are stored as `127.0.0.1`.** Node.js reports addresses this way. The end-to-end test caught it; it's fixed and covered by tests.
+- **"The checker runs as you type" (D6), precisely:** results come from the API's checker, so they refresh with each autosave, about 2 seconds after you stop typing, rather than on every key press. The editor never re-implements the rules in the browser, so the website and the API can't disagree.
+- **Ids are made for you.** A new competency named "Stakeholder management" gets the id `stakeholder_management`. A new question gets an id from its first words. Signal ids use letters from the competency's name, for example `ST+1` and `ST-1`. Ids are shown in small print but can't be typed in.
+- **Question order** is changed with up and down buttons; drag-and-drop can come later.
+- **A published version** opens in the same editor, read-only, so it looks exactly like what was published.
+- **Switching company** reloads the page you're on, so nothing from the previous company stays on screen.
+
+Any further choice that comes up while building will be asked first and added here.
+
+---
+
+## What's built (Phase 1a)
+
+_Updated 2026-12-19._ This explains, in plain words, what the Phase 1a decisions (Q15, D1–D18) turned into. **Nothing is committed yet:** it all sits on the branch `phase-1a-recruiter-setup`.
+
+**In one line:** a hiring team can now sign in, create their company, invite teammates, build a structured interview from a template or from scratch, check it, and publish frozen versions, with every change recorded. There is still no AI assistant (Phase 1b), no candidate screen and no voice.
+
+### What you can do today
+
+| Area | What it does, in plain words |
+|---|---|
+| **Sign in** | Type your email; a one-time link "arrives" (in development, on the **developer outbox** page, http://localhost:3000/dev/outbox). The link opens a page with a **Continue** button, so email scanners can't use it up (D14). Links last 15 minutes. You stay signed in for up to 7 days without use, 30 days at most (D11). |
+| **Demo buttons** | On the sign-in page, in development only: "Log in as Admin / Recruiter / Hiring Manager / Viewer" for the ready-made **Demo Company**, which has 3 interviews (draft, published, closed) (D4). The API refuses these buttons outside development. |
+| **Create a company** | The first person creates the company and becomes its Admin (D3). One person can belong to several companies and switch between them from the header. |
+| **Team** | Admins invite people by email with a role. The invitation link lasts 7 days and works only for that email. Admins can change roles, remove people (they lose access immediately) and withdraw invitations. The last Admin can't be removed (D5, D15, D17). |
+| **New interview** | Start from one of the 3 templates or from blank. Enter the job title, department, location, length and the job description (T6). |
+| **Plan editor** | Six tabs (D6): **Role** (title, family, level, length, job description), **Competencies** (from the library or your own: weight, must-pass, good and warning signals, the 4 level descriptions, "never judge on" list, language-skill flag), **Questions** (from the library or your own: wording, competencies, type, time, difficulty, must-cover, expected signals, variants, follow-up probes, order), **Screening** (eligibility questions and which answers to flag; never scored), **Settings** (follow-ups per question, warm-up, practice question, candidate questions) and **Review** (every problem with a "go to" link, the time budget, a coverage table per competency, and the list of published versions). |
+| **Checker** | Problems show next to the field they concern; tabs show how many errors they hold. Errors block publishing; each warning needs its own tick, and the ticks are stored with the version and in the audit log (D8). |
+| **Autosave** | Saves about 2 seconds after you stop typing. If a teammate saved in between, you get "someone else changed this, reload" instead of overwriting their work. Leaving the page with unsaved changes asks first (D10). |
+| **Publish and versions** | Publishing freezes the plan as version 1. Later edits are a new draft until you publish them as version 2; version 1 stays exactly as it was. Publishing with no changes is refused (D9, D15). Rewording a library question marks it as your own, "adapted from" the library one (D13). |
+| **Close** | A published interview can be closed. Closing is final (T7, D15). |
+| **Audit log** | Every change, newest first, for Admins and Viewers only (D12). Draft edits are recorded at most once per person per interview every 15 minutes. |
+| **Settings** | Your name; the company name (Admins only). |
+
+### Safety built in (new in 1a)
+
+- **Sign-in tokens are never stored as-is,** only as a fingerprint (hash). A stolen database copy can't be used to sign in.
+- **The session cookie can't be read by page scripts,** and it is only ever sent to our own website.
+- **Changes are refused unless they come from our own website** (Origin check), which stops other sites from acting on your behalf.
+- **Sign-in links are rate-limited:** 5 per email and 20 per visitor IP address per hour. The IP address can't be faked once the production setting from D16 is filled in.
+- **Each company sees only its own interviews, team and audit log.** The database enforces this (as in Stage 0), and every request checks again that you are still a member.
+
+### How to run it
+
+Same as Stage 0 (see "What's built so far (Stage 0)" above), plus one new step: run `make migrate` again, because this phase adds tables for sign-in, sessions, invitations and the outbox. Then:
+
+1. `make dev-api` in one terminal, `make dev-web` in another.
+2. Open http://localhost:3000 and choose **Sign in**.
+
+### How to test it
+
+**Automatic checks (all passing on 2026-12-19):**
+- `make test`: **209 tests**. New in 1a: sign-in, sessions and rate limits; companies, invitations, roles and the last-Admin rule; interviews (autosave conflicts, publishing rules, versions, closing); the demo buttons refusing to work outside development; company separation for the new tables; and IP address handling.
+- `make lint` (ruff, mypy, ESLint, TypeScript) and `make check-gen` (the website's types still match the API). The production build of the website (`corepack pnpm --filter web build`) also succeeds.
+- **One-off end-to-end run:** the real API and the built website ran on a temporary database, and a script went through 52 steps via the website (sign-up, company, interview, autosave conflict, publish v1 and v2, close, invitation and acceptance, role change, removal, audit log, logout, demo buttons). All passed. That script isn't part of the project; it can be added if you want it.
+
+**By hand, in the browser:**
+1. On the sign-in page, click **Log in as Recruiter**. You land on the Interviews list with the demo company's 3 interviews.
+2. Click **New interview**, pick the backend template and click **Create draft**. Change something on any tab; the header shows "Saving…" then "All changes saved".
+3. Open the **Review** tab, then **Publish**. Tick any warnings and publish. The header now shows "live: v1".
+4. Edit a question's wording. The header shows "unpublished edits" and the button becomes "Publish changes as v2".
+5. Sign out and sign in with your own email: open the developer outbox, click the link, then **Continue**, and create a company. As Admin, invite a second email on the **Team** page, then open that invitation from the outbox in a private window.
+6. As Admin or Viewer, open the **Audit log** to see everything you just did.
+
+### Not done yet, and honest limits
+
+- **Nobody has clicked through the screens in a real browser yet.** The end-to-end run used the website's API bridge, and checked only that every page loads. Typing, dialogs and autosave in a browser still need a manual pass, ideally by you, using the steps above.
+- **Production setup:** set `TRUSTED_PROXY_HOPS` and run the website behind a load balancer (D16). Choose a real email provider (T3). The Docker setup and the GitHub CI workflow are still untested.
+- **Not in the editor yet:** résumé-based question slots (the plan format supports them; no screen yet) and scheduling options (Phase 2).
+- **Next:** Phase 1b, the AI assistant (job description to draft plan, chat edits), once Claude credentials are set up.
+

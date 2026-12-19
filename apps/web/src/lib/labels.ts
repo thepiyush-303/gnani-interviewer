@@ -1,0 +1,79 @@
+import type {
+  DoNotConsider,
+  MemberRole,
+  ProbeType,
+  QuestionType,
+  RoleFamily,
+  RoleLevel,
+  ScreeningAnswerType,
+} from "@interviewer/ts-client";
+
+export const ROLE_LABEL: Record<MemberRole, string> = {
+  admin: "Admin",
+  recruiter: "Recruiter",
+  hiring_manager: "Hiring Manager",
+  viewer: "Viewer / Auditor",
+};
+
+export const FAMILY_LABEL: Record<RoleFamily, string> = {
+  software_engineering: "Software engineering",
+  customer_support: "Customer support",
+  campus_fresher: "Campus freshers",
+};
+
+export const LEVEL_LABEL: Record<RoleLevel, string> = {
+  sde1: "SDE-1",
+  sde2: "SDE-2",
+  sde3: "SDE-3",
+  support_l1: "Support L1",
+  support_l2: "Support L2",
+  fresher: "Fresher",
+};
+
+export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
+  behavioural: "Behavioural (past experience)",
+  situational: "Situational (what would you do)",
+  technical_verbal: "Technical, spoken",
+  project_deep_dive: "Project deep dive",
+  motivation: "Motivation",
+};
+
+export const PROBE_TYPE_LABEL: Record<ProbeType, string> = {
+  ownership: "Ownership",
+  specificity: "Specificity",
+  outcome: "Outcome",
+  reasoning: "Reasoning",
+  trade_off: "Trade-off",
+  follow_through: "Follow-through",
+  clarify: "Clarify",
+  scaffold: "Scaffold (help a stuck candidate)",
+};
+
+export const DO_NOT_CONSIDER_LABEL: Record<DoNotConsider, string> = {
+  accent: "Accent",
+  grammar: "Grammar",
+  filler_words: "Filler words",
+  answer_length: "Answer length",
+  tone_of_voice: "Tone of voice",
+  pace: "Pace",
+  nervousness: "Nervousness",
+  vocabulary: "Vocabulary",
+};
+
+export const ANSWER_TYPE_LABEL: Record<ScreeningAnswerType, string> = {
+  enum: "Pick one",
+  boolean: "Yes / no",
+  number: "Number",
+  text: "Free text",
+};
+
+export const ANCHOR_LEVELS = [
+  { field: "below_bar", label: "Level 1 · Below bar" },
+  { field: "partially_meets", label: "Level 2 · Partially meets" },
+  { field: "meets", label: "Level 3 · Meets" },
+  { field: "exceeds", label: "Level 4 · Exceeds" },
+] as const;
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}

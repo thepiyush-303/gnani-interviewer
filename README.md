@@ -4,16 +4,18 @@ An AI voice interviewer for hiring teams: set up a role, share a link, review ev
 results. [idea.md](idea.md) has the research and the phase plan, [decisions.md](decisions.md)
 the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
 
-**Status: Stage 0 foundations.** Built so far:
-- the Interview Plan schema and its validators;
-- a starter competency and question library for software engineering, customer support and
-  campus freshers;
-- consent profiles;
-- a database with tenant isolation, an append-only audit log and consent ledger, and encrypted
-  candidate data;
-- an API that serves the library and validates plans, a web app shell, and generated TypeScript types.
+**Status: Phase 1a, recruiter setup** (on branch `phase-1a-recruiter-setup`). Built so far:
+- Stage 0: the Interview Plan schema and its checker; a starter library for software
+  engineering, customer support and campus freshers; consent profiles; a database with tenant
+  isolation, an append-only audit log and consent ledger, and encrypted candidate data;
+  generated TypeScript types.
+- Phase 1a: email magic-link sign-in (plus development-only demo buttons); companies, team
+  invitations and roles; creating interviews from a template or blank; a section-by-section
+  plan editor with autosave and the checker's findings next to each field; publishing frozen
+  versions; closing; an audit log.
 
-There is no recruiter login, interview editor or voice yet.
+Not built yet: the AI setup assistant (Phase 1b), candidate screens, scheduling and voice.
+[decisions.md](decisions.md) ("What's built (Phase 1a)") explains it all in plain words.
 
 ## Layout
 
@@ -21,7 +23,7 @@ There is no recruiter login, interview editor or voice yet.
 packages/py-common/   interviewer_common: plan schema + validation, library, consent, crypto
 services/api/         interviewer_api: FastAPI app, SQLAlchemy models, Alembic migrations
 packages/ts-client/   TypeScript types + client generated from the API's OpenAPI document
-apps/web/             Next.js app (App Router, Tailwind)
+apps/web/             Next.js app (App Router, Tailwind, shadcn/ui); /api bridge to the API
 scripts/              local setup helpers (db_setup.py, init_env.py)
 infra/                docker-compose.yml for later phases (untested)
 docs/adr/             architecture decision records
@@ -48,10 +50,32 @@ make db-setup   # creates the runtime role `interviewer_app` and the `interviewe
 make migrate    # applies migrations as your (owner) role
 
 make dev-api    # http://127.0.0.1:8000/docs
-make dev-web    # http://localhost:3000/dev/status (second terminal)
+make dev-web    # http://localhost:3000 (second terminal)
 ```
 
-Build a plan from a starter template (the response includes its validation report):
+Pulled new code? Run `make migrate` again, because new phases add tables.
+
+### Signing in locally
+
+- **Quickest:** on http://localhost:3000/login, use a **Log in as Admin / Recruiter / Hiring
+  Manager / Viewer** button. It opens the seeded Demo Company. These buttons exist only when
+  `ENVIRONMENT=dev`; the API refuses them anywhere else.
+- **Real flow:** enter any email. No email is actually sent yet: the link appears on
+  http://localhost:3000/dev/outbox (and in the API's log). Open it and click **Continue**.
+
+The browser only talks to the website. The website forwards `/api/v1/...` to the API
+(`API_BASE_URL`), which accepts changes only from `WEB_BASE_URL` (Origin check).
+
+### Production notes
+
+- Run the website behind a load balancer or proxy that appends the visitor's address to
+  `X-Forwarded-For`, and set `TRUSTED_PROXY_HOPS` on the website to the number of such proxies
+  (usually 1). Otherwise visitors can fake their IP address (decisions.md D16). Also put the
+  website server's address in the API's `TRUSTED_PROXY_IPS`.
+- Set `ENVIRONMENT=prod`: this turns off the demo buttons and outbox and makes the session
+  cookie `Secure`.
+
+Check a plan from a starter template (the response includes its validation report):
 
 ```bash
 curl -s localhost:8000/v1/interview-plans/from-template \

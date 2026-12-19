@@ -122,6 +122,9 @@ class Membership(Base):
 
 class Interview(Base):
     __tablename__ = "interviews"
+    # Fetch server-generated values (updated_at) with RETURNING instead of a lazy load,
+    # which async sessions can't do.
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
     __table_args__ = (CheckConstraint(_in("status", INTERVIEW_STATUSES), name="status"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -137,12 +140,22 @@ class Interview(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[dt.datetime] = _created_at()
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+    # Phase 1a (decisions.md Q15)
+    department: Mapped[str | None] = mapped_column(Text)
+    job_description: Mapped[str | None] = mapped_column(Text)
+    draft_revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    """Bumped on every save; a save naming an older revision is refused (D10)."""
+    draft_sha256: Mapped[str | None] = mapped_column(Text)
+    """Fingerprint of the draft when it is a valid plan; compared with the current version."""
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[dt.datetime | None]
 
 
 class InterviewVersion(Base):
     """A published, frozen plan. Immutable (trigger); sessions pin to one of these."""
 
     __tablename__ = "interview_versions"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
     __table_args__ = (UniqueConstraint("interview_id", "version_no"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -154,6 +167,9 @@ class InterviewVersion(Base):
     plan_sha256: Mapped[str] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     published_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # Phase 1a: what was frozen alongside the plan (D8)
+    job_description: Mapped[str | None] = mapped_column(Text)
+    acknowledged_warnings: Mapped[list[Any]] = mapped_column(server_default=text("'[]'::jsonb"))
 
 
 class Candidate(Base):
@@ -239,6 +255,90 @@ class AuditLog(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+class TeamInvite(Base):
+    """An Admin's invitation to join the organisation (T5). Tenant-scoped.
+
+    The invitee isn't a member yet, so it is looked up by token through the
+    ``app_find_team_invite`` function (migration 0002), not by a tenant query.
+    """
+
+    __tablename__ = "team_invites"
+    __table_args__ = (
+        CheckConstraint(_in("role", MEMBERSHIP_ROLES), name="role"),
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    email: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[dt.datetime] = _created_at()
+    expires_at: Mapped[dt.datetime]
+    accepted_at: Mapped[dt.datetime | None]
+    accepted_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    revoked_at: Mapped[dt.datetime | None]
+
+
+class LoginToken(Base):
+    """One-time magic-link token (D2, D11). Only the SHA-256 of the token is stored."""
+
+    __tablename__ = "login_tokens"
+    __table_args__ = (
+        Index(None, "email", "created_at"),
+        Index(None, "requested_ip", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    email: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    next_path: Mapped[str | None] = mapped_column(Text)
+    requested_ip: Mapped[str | None] = mapped_column(INET)
+    created_at: Mapped[dt.datetime] = _created_at()
+    expires_at: Mapped[dt.datetime]
+    used_at: Mapped[dt.datetime | None]
+
+
+class UserSession(Base):
+    """A signed-in browser (T1, D11). Only the SHA-256 of the cookie value is stored."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    active_org_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(server_default=text("false"))
+    ip: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+    last_seen_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    revoked_at: Mapped[dt.datetime | None]
+
+
+class EmailOutbox(Base):
+    """Every email the platform sends. In development this *is* the delivery (T3)."""
+
+    __tablename__ = "email_outbox"
+    __table_args__ = (Index(None, "created_at"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    to_email: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text)
+    body_text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 TENANT_TABLES = (
     "organizations",
     "org_keys",
@@ -249,6 +349,11 @@ TENANT_TABLES = (
     "consents",
     "audit_logs",
     "notice_versions",
+    "team_invites",
 )
+PLATFORM_TABLES = ("users", "login_tokens", "user_sessions", "email_outbox")
+"""Not tenant-scoped: no org_id, no row-level security."""
+SECURITY_DEFINER_FUNCTIONS = ("app_user_memberships(uuid)", "app_find_team_invite(bytea)")
+"""Cross-org lookups that row-level security would otherwise hide (migration 0002)."""
 APPEND_ONLY_TABLES = ("audit_logs", "consents")
 IMMUTABLE_TABLES = ("interview_versions", "notice_versions")

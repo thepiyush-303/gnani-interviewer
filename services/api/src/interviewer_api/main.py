@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from interviewer_api.db import make_engine, make_sessionmaker
-from interviewer_api.routes import health, library, plans
+from interviewer_api.routes import audit_log, auth, dev, health, interviews, library, plans, team
 from interviewer_api.settings import ApiSettings
 
 
@@ -41,6 +41,12 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(library.router)
     app.include_router(plans.router)
+    app.include_router(auth.router)
+    app.include_router(team.router)
+    app.include_router(interviews.router)
+    app.include_router(audit_log.router)
+    # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
+    app.include_router(dev.router)
     return app
 
 
