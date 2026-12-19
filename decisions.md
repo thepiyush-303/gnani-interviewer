@@ -20,6 +20,9 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q5  | How does the AI assistant help recruiters design interviews? | A **guided workflow** (job description → competencies → questions → rubric → checks → simulation → publish) plus chat edits that return reviewable changes. **The AI never publishes**, and every suggestion is linted and logged                                             | Proposed |
 | Q6  | How do we schedule so 10,000 people can interview at once?   | A **seat-reservation scheduler**: bookable 15-minute start windows, per-organisation allocations, a 20% reserve, admission control and a waiting room, plus self-serve rescheduling. Booked load drives **autoscaling ahead of time**                                         | Proposed |
 | Q7  | Which consents do we take, and why?                          | **3 required acknowledgements** (AI interaction, recording and transcription, AI-assisted evaluation), **4 optional consents** (résumé tailoring, reminders, research use, demographic self-ID after the interview), and an **always-visible opt-out and accommodation path** | Proposed |
+| Q8 | What is the architecture and data flow so far, why Python, and what is the Docker file for? | Website → API → shared core → database; Python for the brief and the AI and voice tools; the compose file is for later phases (untested) | Answered (2026-12-19) |
+| Q9 | Is my understanding right, and how does the plan checker verify questions? | Yes, plus the missing steps (publish, invite, consent, interview, scoring, human review). The checker is 3 rule layers: shape check, plan rules, question linter | Answered (2026-12-19) |
+| Q10 | What are all these folders and files? | 4 product folders, 3 supporting folders, and tool caches that are rebuilt automatically | Answered (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -807,3 +810,382 @@ _(Add new questions below. I'll answer each as a new Q-section above and add it 
 - AI-led structured interviews vs résumé screening (randomised study): [arXiv 2507.08029](https://web3.arxiv.org/pdf/2507.08029) · consistency claims: [CodeSignal](https://codesignal.com/blog/ai-interviewer-data/) · [WEF](https://weforum.org/stories/2025/03/ai-hiring-human-touch-recruitment)
 - One-way interview completion and no-show levers (vendor data, directional only): [Hirevire](https://hirevire.com/blog/improving-video-interview-completion-rates) · [interviewstream](https://interviewstream.com/resources/blog/5-minute-guide-how-to-reduce-interview-no-shows/) · [Pitch N Hire](https://www.pitchnhire.com/answers/how-to-reduce-interview-no-shows)
 - Background literature (not re-verified in this pass): BARS and retranslation (Smith & Kendall, 1963); EEOC Uniform Guidelines on Employee Selection Procedures (1978); stereotype threat and demographic question placement (Steele & Aronson, 1995; Danaher & Crandall, 2008)
+
+---
+
+## What's built so far (Stage 0)
+
+_Updated 2026-12-19._ You accepted every default in "Questions for you", so Q1–Q7 are decided. This section explains what has been built from them so far, in plain words.
+
+**In one line:** the foundation everything else will sit on. There is no recruiter login, no interview editor, no voice and no candidate screen yet. Those come in later phases.
+
+### What it does today
+
+| Piece | What it does, in plain words |
+|---|---|
+| **Interview Plan** | A fixed, agreed format for describing an interview: the role, the skills being judged (competencies), the questions, the rubric and the timing. Every later feature (the editor, the AI interviewer, scoring) will read and write this same format. |
+| **Plan checker** | Looks at a plan and lists its problems before it can be used. For example: skill weights don't add up to 100, the questions don't fit in the time, a skill has no question, or a question touches a protected topic such as age, religion, caste or marital status. Serious problems are **errors** (they block the plan); smaller ones are **warnings**. |
+| **Starter library** | Ready-made content for the three launch role families (software engineering, customer support, campus freshers): 18 skills with scoring guides, 36 questions with follow-up probes, 6 screening questions (notice period, location and similar), and **3 ready-to-use interview templates**. All of it is marked **draft** until an expert reviews it and a pilot has run. |
+| **Consent rules** | The list of what a candidate must agree to in India (talking to an AI, being recorded, AI-assisted evaluation, being 18 or older) and what is optional. The screens that show it come later. |
+| **Organisation defaults** | The defaults you accepted: keep recordings for 180 days, send reminders by email only, no extra hiring-manager approval step. |
+| **Database** | Where data will live, built safely from day one (details under "Safety built in" below). |
+| **API (backend)** | A web service the website talks to. Today it can report whether it's healthy, list the library, build a plan from a template and check a plan. |
+| **Website shell** | A home page and a developer status page that shows whether the backend and database are up and lists the 3 templates. |
+
+### Safety built in
+
+- **Each company sees only its own data.** The database itself enforces this, so a programming mistake can't leak one company's candidates to another.
+- **Some records can never be changed or deleted:** the audit log (who did what), consent records and published interview plans. Corrections are added as new records instead.
+- **Candidate personal details are encrypted.** Each company has its own key, and destroying that key makes its data unreadable everywhere, backups included.
+
+### How the pieces fit (architecture)
+
+```
+   Website (Next.js)                       what people will see
+        │  asks for data
+        ▼
+   API (FastAPI)                           the rules: checks plans, serves the library
+        │  uses
+        ├──► Shared core (Python)          plan format, plan checker, library,
+        │                                  consent rules, encryption
+        ▼
+   Database (Postgres)                     stores data; separates companies,
+                                           locks history, keeps details encrypted
+```
+
+- **One source of truth.** The plan format is written once, in the shared core. The website's version of the format is generated from it automatically, and an automatic check fails if the two ever drift apart.
+- **Two database users.** One sets up and changes the tables. The other is what the app uses day to day, and it has fewer rights and can't get around the company separation.
+- The reasons behind these choices are in [docs/adr/](docs/adr/README.md), one short page per decision.
+
+### How to run it
+
+**One time only:** give your computer user permission to create the database (this needs your system password):
+`sudo -u postgres createuser --createdb --createrole $USER`
+
+Then, from the project folder:
+
+1. `make setup` installs everything the project needs.
+2. `make env` creates your private settings file (`.env`) with new secret keys. This is already done on your machine. Keep that file safe and don't recreate it once you have real data.
+3. `make db-setup` creates the database and the app's restricted database user.
+4. `make migrate` creates the tables.
+5. `make dev-api` starts the backend. Open http://127.0.0.1:8000/docs to try every endpoint in your browser.
+6. `make dev-web`, in a second terminal, starts the website. Open http://localhost:3000/dev/status.
+
+### How to test it
+
+**Automatic checks:**
+- `make test` runs all 140 automated tests. They start their own temporary database, so your data is never touched. They prove, among other things, that companies can't see each other's data, that locked records can't be edited, that encrypted data becomes unreadable once its key is deleted, and that all 3 templates pass the plan checker.
+- `make lint` checks code style and types.
+- `make check` runs everything above, plus the check that the website's types still match the backend.
+
+**By hand, in the browser:**
+1. Open http://localhost:3000/dev/status. You should see **OK** for API, Database and Library, and the 3 templates listed.
+2. Open http://127.0.0.1:8000/docs, then use "Try it out" on **from-template** with the template `backend_engineer_sde2`. You get a full plan back, and its report shows no problems.
+3. Copy that plan into **validate** and change the first question's text to "How old are you?". The report now says `ok: false` with a **protected topic** error.
+4. Stop the backend and refresh the status page. It should show **FAIL: unreachable** instead of crashing.
+
+### Not done yet
+
+- The Docker setup (`infra/`) and the GitHub CI workflow are written but have **never been run**.
+- Copying these decisions back into idea.md (question 12 in "Questions for you").
+- Everything in Q2–Q7 beyond this foundation: the recruiter editor, the AI setup assistant, invites, scheduling, consent screens, the voice interview and scoring.
+
+---
+
+## Q8. What is the architecture and data flow so far, why Python, and what is the Docker file for?
+
+**Your question:** I want the architecture and data flow of the whole process so far in detail. Why is Python used? What is the Docker file's job?
+
+### Short answer
+
+The system has four layers: a **website**, an **API** (the backend), a **shared core** that holds all the interview rules, and a **database**. Today the website asks the API for information, the API uses the shared core to build and check interview plans, and the database is ready, with its safety rules switched on, but no screen saves data to it yet. Python is used because the brief asks for it and because the AI and voice tools we need next work best in Python. The "Docker file" is actually `infra/docker-compose.yml`, a recipe for starting Postgres, Redis and MinIO in containers. It is for later phases, it is untested, and you don't need it today.
+
+### The big picture
+
+```
+ ┌───────────────────────────── Your browser ─────────────────────────────┐
+ │  opens http://localhost:3000/dev/status                                │
+ └──────────────────────────────────┬─────────────────────────────────────┘
+                                    │ 1. page request
+ ┌──────────────────────────────────▼─────────────────────────────────────┐
+ │  WEBSITE: apps/web (Next.js, TypeScript)                               │
+ │  Builds pages on the server. Talks to the API through the              │
+ │  generated TypeScript client (packages/ts-client).                     │
+ └──────────────────────────────────┬─────────────────────────────────────┘
+                                    │ 2. JSON over HTTP
+ ┌──────────────────────────────────▼─────────────────────────────────────┐
+ │  API: services/api (FastAPI, Python)                                   │
+ │  Endpoints: health · library · build plan from template · check plan   │
+ │  Also holds the database code: tables, company separation,             │
+ │  encryption keys, audit log.                                           │
+ └───────────────┬───────────────────────────────────┬────────────────────┘
+                 │ 3. uses                           │ 4. SQL (only the
+ ┌───────────────▼───────────────────────────┐       │    health check today)
+ │  SHARED CORE: packages/py-common (Python) │       │
+ │  • Interview Plan format                  │  ┌────▼──────────────────────┐
+ │  • Plan checker + question linter         │  │  DATABASE: Postgres 16    │
+ │  • Starter library (YAML files)           │  │  10 tables, company       │
+ │  • Consent rules · org defaults           │  │  separation, locked       │
+ │  • Encryption tools                       │  │  history, encrypted data  │
+ └───────────────────────────────────────────┘  └───────────────────────────┘
+```
+
+Two supporting pipelines sit beside this:
+
+- **Type generation (`make gen`):** shared core plan format → JSON Schema file → the API's OpenAPI description → TypeScript types → used by the website.
+- **Database setup (`make db-setup`, `make migrate`):** creates the database and its two users, then builds the tables and switches on the safety rules.
+
+### Data flow, one journey at a time
+
+**Journey 1: opening the status page**
+
+1. The browser asks the website for `/dev/status`.
+2. The website immediately sends the page frame with the text "Checking the API…", so the page never looks frozen.
+3. On the server (not in your browser), the website makes two calls to the API at the same time, each with a 5-second limit: "are you ready?" (`/readyz`) and "list the templates" (`/v1/library/templates`).
+4. For `/readyz`, the API runs the smallest possible database query, with a 3-second limit, and answers "ok" or "unavailable".
+5. For the templates, the API reads the starter library. The library lives in YAML text files inside the shared core. It is read **once**, checked for mistakes (for example, every question must point to a real competency), and then kept in memory.
+6. The website fills in OK or FAIL for each check plus the list of templates, and streams that part into the page. If the API can't be reached, it shows "FAIL: unreachable" instead of crashing.
+
+**Journey 2: building a plan from a template** (`POST /v1/interview-plans/from-template`)
+
+1. You send a template name, for example `backend_engineer_sde2`, and optionally a different interview length.
+2. The API finds the template in the library. An unknown name gets a "404 not found" answer.
+3. For each competency in the template, it copies the library entry (definition, positive and negative signals) and picks the **scoring guide for the right level band**: entry for SDE-1, L1 support and freshers; mid for SDE-2 and L2 support; senior for SDE-3.
+4. It copies the questions with their variants, probes, time allowance and expected signals, plus the screening questions.
+5. The result is a complete Interview Plan. The API runs the plan checker on it (see Q9) and returns **the plan and its report** together. Nothing is saved.
+
+**Journey 3: checking a plan** (`POST /v1/interview-plans/validate`)
+
+1. You send a whole plan as JSON.
+2. **Shape check:** is every required field there, with the right type and within its limits? If not, the request is rejected with a 422 error that names the exact field.
+3. **Rules check and question linter:** these produce a list of errors and warnings (Q9 explains each one).
+4. The answer is `ok: true` or `ok: false`, plus the list. Nothing is saved.
+
+**Journey 4: the database (built and tested, not yet used by any screen)**
+
+- **What's stored:** companies, their encryption keys, users, memberships (who belongs to which company, and in what role), interviews, published interview versions, candidates, consent notice texts, consent records and the audit log.
+- **Company separation:** when the API works for company X, it opens a "tenant session". This tells the database "this transaction is for company X". The database then hides every other company's rows and refuses to write rows for another company. When the transaction ends, the label disappears, so the next request can't inherit it.
+- **Saving a candidate's email:** the email is cleaned up (trimmed and lower-cased). A **fingerprint** (blind index) is computed, so we can later find "does this email already exist?" without decrypting anything. Then the email is **encrypted with that company's own key**, and both are stored.
+- **Reading it back:** find the row by its fingerprint, unlock the company's key, then decrypt.
+- **Company keys:** each company's key is stored locked by one master key. Locally the master key is `KEK_B64` in `.env`; in production it will live in a cloud key service.
+- **Audit log:** important actions add a row that can never be changed or deleted.
+- **Honest status:** the 47 API tests exercise all of this against a real Postgres, but no endpoint writes to the database yet. That starts in Phase 1 with recruiter login and the interview editor.
+
+**Journey 5: keeping Python and TypeScript in sync**
+
+1. The plan format is written once, as Python (Pydantic) models.
+2. `make gen` exports it as a JSON Schema file, exports the API's description (OpenAPI), and turns that into TypeScript types (`packages/ts-client/src/schema.ts`).
+3. The website imports those types, so if the plan format changes, the website's code shows type errors where it needs updating.
+4. `make check-gen` regenerates everything and fails if anything differs from what's in the repository. CI runs it on every change.
+
+**Journey 6: setting up the database**
+
+1. `make db-setup` connects as you (the **owner** user) and creates the restricted **app** user (`interviewer_app`) and the `interviewer` database.
+2. `make migrate` runs the migration `0001_foundations`. It creates the 10 tables, the company-separation rules and the "never change" locks, then gives the app user exactly the rights it needs: read and write normal tables, but only read and add to the locked ones.
+
+### Why Python?
+
+| Reason | What it means for us |
+|---|---|
+| **The brief asks for it** | The required stack names Python/FastAPI for the backend. |
+| **AI and voice tools are Python-first** | The next phases need a real-time voice agent (frameworks such as LiveKit Agents and Pipecat), speech-to-text and text-to-speech clients, the Claude SDK, and data tools for checking scoring quality and fairness. All of these are strongest in Python. |
+| **One language for every backend part** | The API, the future voice interviewer and the future scoring workers all import the **same** plan format and the same checker, so the rules are written once. |
+| **Pydantic** | Defining the plan format once gives us the shape check, readable error messages and the JSON Schema for free. |
+| **FastAPI** | Handles many connections at once (async), and generates the interactive docs page at `/docs` and the OpenAPI description automatically. |
+
+TypeScript is still used where it fits best: the website.
+
+### What is the "Docker file"?
+
+- There is **no Dockerfile** yet. A Dockerfile packages *our own* app into a container image; we'll add those when we prepare deployment.
+- What exists is **`infra/docker-compose.yml`**, a recipe that starts three ready-made services with one command:
+  - **Postgres 16:** the database. This is an alternative to installing Postgres directly on the machine.
+  - **Redis 7:** a very fast in-memory store. Later it will hold live interview state, job queues and the scheduler's waiting-room counters.
+  - **MinIO:** a local stand-in for Amazon S3 file storage. Later it will store interview recordings.
+- **Why it's there:** so any teammate can get the same services without installing them, and so Redis and MinIO are ready when those phases start.
+- **Status:** never run, because Docker isn't installed on this machine (the file says so at the top). Today you use Postgres installed directly, which is what the quickstart describes.
+
+---
+
+## Q9. Is my understanding right, and how exactly does the plan checker verify questions?
+
+**Your understanding:** recruiters plan an interview (question bank, rubric, timing) with help from an AI assistant, then interviews are scheduled. While building rubrics and question banks, the recruiter can use the starter library (ready-made questions by role and competency) and add their own questions. Then the plan checker (linter) verifies every question.
+
+### Short answer
+
+**Yes, that's right.** Two things need adding: the AI assistant and the scheduling are designed but **not built yet**, and there are more steps after the plan (publishing, inviting, consent, the interview itself, scoring and human review). The plan checker is three layers of **automatic rules**, not AI: a shape check, plan rules and a question linter. Details below.
+
+### Your understanding, checked point by point
+
+| What you said | Correct? | What to add |
+|---|---|---|
+| The recruiter plans the interview: question bank, rubric, timing | ✅ Yes | That's the **Interview Plan**. It also holds the competencies with **weights** (adding up to 100) and up to 2 **must-pass** competencies, the **screening questions** (notice period and similar: never scored, only flagged), up to 2 **résumé slots**, the settings (warm-up, candidate Q&A, at most 0–3 follow-up probes per question) and the scheduling rules. |
+| With help from an AI assistant | ✅ Designed (Q5), ❌ not built | Comes in Phase 1. The AI **suggests**; the recruiter decides. **The AI never publishes**, and every AI suggestion goes through the same checker. |
+| Then interviews are scheduled | ✅ Designed (Q6), ❌ not built | In between come: **publish** (the plan is frozen as a version that can't be changed), invite candidates, then the candidate gives consent and books a slot. |
+| The starter library has ready-made questions by role and competency | ✅ Yes, built | 3 layers: **core** skills for any role (problem solving, ownership…), **role-family** skills (system design, de-escalation…), and **templates** that combine them into a ready interview. Each competency has scoring guides per level band, and each question has variants, follow-up probes and expected signals. Everything is **draft** until an expert reviews it. |
+| The recruiter can add their own questions | ✅ Yes, in the plan format | Every question records its **source**: `library`, `ai_generated` or `recruiter`. Recruiters can add their own competencies too. A custom question must be linked to 1–2 competencies and given a time allowance, and it goes through **exactly the same checker**. There is no editor screen yet; today a plan can only be sent to the API directly. |
+| Then the plan checker verifies every question | ✅ Yes | It checks the **whole plan**, not just the questions: weights, timing, coverage, scoring guides and IDs. In the editor it will run on every change; at publish time, any **error blocks** publishing. |
+
+**What's missing from your picture (the full journey, from the earlier decisions):**
+
+1. Plan → **check** → **publish** (frozen version).
+2. **Invite** candidates (a link) → the candidate sees an AI disclosure and gives **consent**, with an always-visible opt-out and accommodation request → device and microphone check → books a slot.
+3. **The interview:** the AI follows the plan, asks follow-ups, watches the time and tracks which competencies it has evidence for. It **never scores during the interview** (Q4).
+4. **After the interview:** scoring from the transcript, competency by competency, with **quoted evidence** for each score.
+5. **A human reviews** and decides to advance or reject. The AI recommends; people decide.
+6. Everything is recorded in the **audit log**, and data is deleted when its retention period ends.
+
+Also: every competency automatically carries a **"do not consider" list**: accent, grammar, filler words, answer length, tone of voice, pace and nervousness. The scorer will be told to ignore these.
+
+### How the checker works (the technical part, in plain words)
+
+The checker runs three layers in order and reports **every** problem it finds, not just the first one.
+
+**Layer 1: shape check (Pydantic)**
+
+When a plan arrives as JSON, it is converted into typed Python objects using the plan format definition. This catches structural mistakes:
+
+- **Required fields** are present, and there are **no unknown fields**, so a typo like `weigth` is rejected instead of silently ignored.
+- **Types and allowed values:** the role family must be one of the 3 families, the level one of the 6 levels, and question types and probe types must come from their lists.
+- **Limits:**
+  - interview length 10–45 minutes;
+  - competency weight 1–100;
+  - 1–8 competencies, 1–20 questions, at most 2 résumé slots and 10 screening questions;
+  - question text 10–400 characters;
+  - 60–900 seconds per question;
+  - 0–3 follow-up probes.
+- **ID formats:** IDs are lower-case words like `td_tool_internals`. Signal IDs look like `TD+1` (good sign) or `TD-2` (warning sign).
+- **Result:** if anything fails, the plan is rejected with a **422** error that names the exact field. The later layers don't run, because the plan isn't readable yet.
+
+**Layer 2: plan rules (checks that compare fields with each other)**
+
+Errors block publishing:
+
+| Code | What it catches |
+|---|---|
+| `level_family_mismatch` | The level doesn't belong to the family (for example SDE-2 for customer support) |
+| `weights_sum` | Competency weights don't add up to 100 |
+| `too_many_must_pass` | More than 2 must-pass competencies |
+| `banned_competency` | A competency about personality, culture fit, charisma, likeability, enthusiasm, energy, presence, confidence, attitude, emotion, "vibe" or "gut feel". Accent, fluency or pronunciation are allowed only when the competency is explicitly marked as a language skill. |
+| `duplicate_id`, `duplicate_signal_id` | The same ID used twice |
+| `unknown_competency`, `unknown_signal` | A question points to a competency or signal that isn't in the plan |
+| `missing_fallback_question`, `fallback_competency_mismatch` | A résumé slot's backup question is missing, or tests a different skill |
+| `no_must_cover_question` | A competency that no compulsory question tests, so it might never be assessed |
+| `time_budget_exceeded` | The compulsory parts don't fit in the interview length |
+| `unknown_consent_profile` | The consent profile doesn't exist |
+
+Warnings need the recruiter to acknowledge them, but don't block:
+
+| Code | What it catches |
+|---|---|
+| `competency_count` | Fewer than 3 or more than 5 competencies |
+| `language_skill_high_risk` | A language-skill competency: every score will need human review |
+| `signals_one_sided` | Only good signs or only warning signs listed |
+| `anchors_identical`, `anchor_too_short` | Two scoring levels with the same text, or a level described in fewer than 8 words |
+| `vague_anchor` | A scoring level that uses adjectives ("good", "strong", "excellent", "poor"…) instead of describing what the candidate says or does |
+| `no_expected_signals` | A compulsory question with no expected signals, so the AI can't tell when it has enough evidence |
+| `optional_questions_may_be_skipped` | Optional questions don't all fit, so some will be skipped |
+| `too_many_resume_slots`, `resume_share_high` | 2 résumé slots in an interview under 35 minutes, or résumé questions taking more than 25% of question time |
+
+**How the time check works, on a real template (Backend Engineer, SDE-2, 25 minutes = 1,500 seconds):**
+
+- Fixed parts: introduction 120 s + warm-up 60 s + candidate's own questions 180 s + close 60 s = **420 s**.
+- Compulsory questions: 270 + 300 + 240 + 240 = **1,050 s**.
+- Total: 420 + 1,050 = **1,470 s**, which is within 1,500 s, so it passes. One more 4-minute compulsory question would make it fail with `time_budget_exceeded`.
+- A résumé slot's backup question is not counted twice, because it is asked *instead of* the slot, never as well.
+
+**Layer 3: the question linter**
+
+It runs on every question text, every variant, every follow-up probe and every screening question:
+
+1. **Remove allowed phrases first.** Phrases like "authorised to work", "right to work", "work permit" and "visa sponsorship" are cut out before checking, so legitimate eligibility questions don't trigger a false alarm.
+2. **Search for protected topics.** The text is compared against 9 lists of search patterns ("regular expressions": rules that match whole words and phrases in any upper or lower case):
+   - age ("how old", "date of birth");
+   - marriage and family ("married", "do you have children", "pregnant");
+   - religion;
+   - caste and community ("caste", "gotra");
+   - national or ethnic origin ("where are you from", "mother tongue", "native place");
+   - health and disability;
+   - gender and sexual orientation;
+   - political opinion;
+   - union membership.
+
+   Any match is an **error** (`protected_topic`). The message shows the matched words and suggests what to ask instead.
+3. **Warnings for wording problems:**
+   - **salary history** ("current CTC"): common in India but banned in some US places;
+   - **leading questions** ("Don't you think…", "…, right?");
+   - **two questions in one** (more than one "?");
+   - **too long to say aloud** (more than 30 words);
+   - **lists or code symbols**, which don't work when spoken.
+
+**What you get back:** a list in which each problem has a **code**, a **severity** (error or warning), a **path** showing exactly where it is (for example `questions[0].text`), and a **plain-language message**. `ok` is true only when there are no errors.
+
+**Why rules first, rather than AI:** they take milliseconds, cost nothing, give the same answer every time, work offline and are easy to test. The tests include 15 questions that must be caught and 8 that must be allowed.
+
+**Honest limits (tested on the real checker):**
+
+- It only knows the wording it has been given. *"What year did you finish school?"* (an indirect way of asking age) is **not** caught.
+- It can raise false alarms. *"Tell me about the Temple Run game you built"* **is** flagged as religion, because of the word "temple".
+- It doesn't judge whether a question is good, job-related or a fit for its competency.
+- **Plan:** Phase 1 adds an AI reviewer on top that gives suggestions with reasons. The keyword rules stay as a fixed safety net, and the library still needs review by an expert.
+
+The library itself is also checked every time it loads: signal IDs must be unique, every question's level bands must exist on its competency, and every template must point to real competencies, questions and screening items.
+
+---
+
+## Q10. What are all these folders and files?
+
+**Your question:** There are cache folders, `infra`, `docs`, `scripts`, `packages` and `services`. Explain everything in easy language.
+
+### Short answer
+
+Four folders hold the product: `apps` (website), `packages` (shared code), `services` (backend) and `scripts` (setup helpers). Three hold supporting material: `infra` (containers for later), `docs` (decision notes) and `.github` (automatic checks). Folders starting with a dot, plus `node_modules`, are **tools' working folders and caches**. They are rebuilt automatically, git ignores them, and you never edit them.
+
+### Product folders
+
+| Folder | What it is, in plain words |
+|---|---|
+| `apps/web/` | **The website** (Next.js). `src/app/` holds the pages (home and `/dev/status`); `src/lib/api.ts` connects to the backend. `public/` is for images and other static files (empty now). `AGENTS.md` is a note that Next.js writes for AI coding assistants (it re-adds it if removed). `cache/` is an empty folder left over from setting up the website; nothing uses it. |
+| `packages/py-common/` | **The shared core** (Python), used by every backend part. `plan/` holds the plan format, checker and linter. `library/data/` holds the starter library as YAML text files: competencies, questions, screening and templates. `consent/` holds the consent rules, `crypto.py` the encryption tools and `settings.py` the organisation defaults. `schema/` holds the generated JSON Schema file, and `tests/` holds 93 tests. |
+| `packages/ts-client/` | **The website's dictionary of the API.** `openapi.json` describes every endpoint; `src/schema.ts` is generated from it (never edit it by hand); `src/index.ts` is the small client the website uses to call the API. |
+| `services/api/` | **The backend** (FastAPI). `src/interviewer_api/` holds the endpoints (`routes/`), database tables (`models.py`), company-separated sessions (`db.py`), encryption keys (`keys.py`), the audit log (`audit.py`) and database user setup (`dbadmin.py`). `alembic/` is the **history of database changes** (migrations); `versions/0001_foundations.py` is the first one. `tests/` holds 47 tests. |
+| `scripts/` | Two setup helpers: `db_setup.py` (behind `make db-setup`) and `init_env.py` (behind `make env`). |
+
+### Supporting folders
+
+| Folder | What it is |
+|---|---|
+| `infra/` | `docker-compose.yml`, which starts Postgres, Redis and MinIO in containers. For later phases; untested (see Q8). |
+| `docs/adr/` | Six short **decision notes** (architecture decision records) explaining *why* we built things this way: the monorepo, one plan format, company separation, encryption, and records that can't be changed. |
+| `.github/workflows/` | `ci.yml`: a recipe GitHub follows to run every check automatically on each push. Written but **never run**. |
+| `.git/` | Git's record of the project's history. Never edit by hand. |
+
+### Files at the top level
+
+| File | What it does |
+|---|---|
+| `Makefile` | The shortcut commands (`make setup`, `make test`…). Run `make help` to list them. |
+| `pyproject.toml` / `uv.lock` | Python project settings, and the exact library versions (the lock file means everyone installs the same versions). |
+| `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` | The same for the JavaScript/TypeScript side. |
+| `.python-version` | Pins Python 3.12. |
+| `.env` | **Your private settings:** database passwords and encryption keys. Never share it or commit it. |
+| `.env.example` | A safe template of `.env` with no secrets, which is committed. |
+| `.gitignore` | Tells git which files never to save, such as `.env` and the caches. |
+| `.editorconfig` | Tells editors to use the same spacing and line endings. |
+| `README.md`, `idea.md`, `decisions.md` | How to run the project, the research and phase plan, and this Q&A log. |
+
+### Cache and generated folders (safe to ignore)
+
+All of these are ignored by git and rebuilt automatically. Deleting them is harmless, but there's no need to.
+
+| Folder | Made by | What it is | If deleted |
+|---|---|---|---|
+| `.venv/` (about 210 MB) | `uv sync` | The Python libraries this project uses, kept separate from the rest of your computer | `make setup` rebuilds it |
+| `node_modules/` (about 500 MB, plus smaller ones inside `apps/web` and `packages/ts-client`) | `pnpm install` | The JavaScript libraries | `make setup` rebuilds it |
+| `apps/web/.next/` (about 76 MB) | Next.js | The built website and build cache | Rebuilt on the next `dev` or `build` |
+| `.mypy_cache/` | mypy (type checker) | Remembers past checks so the next run is faster | Rebuilt by `make lint` |
+| `.ruff_cache/` | ruff (style checker) | Same idea | Rebuilt by `make lint` |
+| `.pytest_cache/` | pytest (test runner) | Remembers which tests failed last time | Rebuilt by `make test` |
+| `__pycache__/` (in many folders) | Python | Pre-compiled Python files, so programs start faster | Rebuilt automatically |
+| `.gen-check/` | `make check-gen` | Scratch copies used to compare generated files | Recreated on the next run |
+| `apps/web/tsconfig.tsbuildinfo`, `next-env.d.ts` | TypeScript and Next.js | Bookkeeping files | Recreated automatically |
