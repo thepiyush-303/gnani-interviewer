@@ -1534,6 +1534,534 @@
         }
       }
     },
+    "/v1/assistant/status": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Status",
+        "description": "Is AI on, which model, and how much of the daily allowance is left (D21-D23).",
+        "operationId": "status_v1_assistant_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/jd-check": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Jd Check",
+        "description": "Word-list check of a job description (D28). Instant, no AI, no allowance used.",
+        "operationId": "jd_check_v1_assistant_jd_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JdCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JdCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/assistant/draft": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Start Draft",
+        "description": "Draft a plan from the saved job description; every part arrives as a change to review.\n\nWithout AI set up, the draft comes from the library at once (\"Made without AI\").",
+        "operationId": "start_draft_v1_interviews__interview_id__assistant_draft_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/assistant/chat": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Start Chat",
+        "description": "Ask for a change in plain words; the answer comes back as changes to review.",
+        "operationId": "start_chat_v1_interviews__interview_id__assistant_chat_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/assistant/runs": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "List Runs",
+        "description": "This interview's recent assistant runs, newest first.",
+        "operationId": "list_runs_v1_interviews__interview_id__assistant_runs_get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantRun"
+                  },
+                  "title": "Response List Runs V1 Interviews  Interview Id  Assistant Runs Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/assistant/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Get Run",
+        "description": "Progress and result; the browser polls this while a run is going.",
+        "operationId": "get_run_v1_interviews__interview_id__assistant_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/assistant/runs/{run_id}/apply": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Apply",
+        "description": "Accept or reject proposed changes (D26).\n\nAccepted changes go through the normal save, so an older ``revision`` gets 409.\nA change whose target someone edited meanwhile is skipped and reported stale.",
+        "operationId": "apply_v1_interviews__interview_id__assistant_runs__run_id__apply_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/v1/audit-logs": {
       "get": {
         "tags": [
@@ -1668,6 +2196,107 @@
   },
   "components": {
     "schemas": {
+      "AiJdFinding": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "suggestion": {
+            "type": "string",
+            "title": "Suggestion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "start",
+          "end",
+          "why",
+          "suggestion"
+        ],
+        "title": "AiJdFinding",
+        "description": "Wording the AI flagged, found in the job description at ``start``-``end``."
+      },
+      "AiOrigin": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Model",
+            "description": "Model that wrote it"
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "description": "e.g. plan-draft@1"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "The assistant run"
+          },
+          "reviewed": {
+            "type": "boolean",
+            "title": "Reviewed",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "prompt_version"
+        ],
+        "title": "AiOrigin",
+        "description": "Which AI run wrote an item (decisions.md Q5 provenance, D27).\n\nItems without it came from the library or from a person. ``reviewed`` turns\ntrue when a recruiter clicks \"Mark reviewed\"; until then publishing raises a\nwarning for the item that needs its own tick (D8)."
+      },
+      "Allowance": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "limit",
+          "left"
+        ],
+        "title": "Allowance"
+      },
       "Anchors": {
         "properties": {
           "below_bar": {
@@ -1785,6 +2414,416 @@
           "message"
         ],
         "title": "ApiErrorDetail"
+      },
+      "ApplyOut": {
+        "properties": {
+          "run": {
+            "$ref": "#/components/schemas/AssistantRun"
+          },
+          "applied": {
+            "type": "integer",
+            "title": "Applied"
+          },
+          "stale": {
+            "type": "integer",
+            "title": "Stale"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "draft_plan": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Draft Plan"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "report": {
+            "$ref": "#/components/schemas/ValidationReport"
+          },
+          "has_unpublished_changes": {
+            "type": "boolean",
+            "title": "Has Unpublished Changes"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "applied",
+          "stale",
+          "rejected",
+          "draft_plan",
+          "revision",
+          "report",
+          "has_unpublished_changes",
+          "updated_at"
+        ],
+        "title": "ApplyOut"
+      },
+      "ApplyRequest": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "accept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Accept"
+          },
+          "reject": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Reject"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "ApplyRequest"
+      },
+      "AssistantError": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/AssistantErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "AssistantError"
+      },
+      "AssistantErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AssistantErrorDetail"
+      },
+      "AssistantRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "interview_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interview Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "chat"
+            ],
+            "title": "Kind"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "library_only",
+              "fake"
+            ],
+            "title": "Mode"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "refused",
+              "interrupted"
+            ],
+            "title": "Status"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "base_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Revision"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RunChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "jd_findings": {
+            "items": {
+              "$ref": "#/components/schemas/JdFinding"
+            },
+            "type": "array",
+            "title": "Jd Findings"
+          },
+          "ai_findings": {
+            "items": {
+              "$ref": "#/components/schemas/AiJdFinding"
+            },
+            "type": "array",
+            "title": "Ai Findings"
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JdAnalysis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/RunUsage"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "interview_id",
+          "kind",
+          "mode",
+          "status",
+          "stage",
+          "message",
+          "reply",
+          "model",
+          "prompt_version",
+          "base_revision",
+          "changes",
+          "notes",
+          "jd_findings",
+          "ai_findings",
+          "analysis",
+          "error_code",
+          "error_message",
+          "usage",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "AssistantRun"
+      },
+      "AssistantStatus": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "library_only",
+              "fake"
+            ],
+            "title": "Mode"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "drafts": {
+            "$ref": "#/components/schemas/Allowance"
+          },
+          "chat_edits": {
+            "$ref": "#/components/schemas/Allowance"
+          },
+          "usage_24h": {
+            "$ref": "#/components/schemas/UsageOut"
+          },
+          "usage_30d": {
+            "$ref": "#/components/schemas/UsageOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "model",
+          "reason",
+          "drafts",
+          "chat_edits",
+          "usage_24h",
+          "usage_30d"
+        ],
+        "title": "AssistantStatus"
       },
       "AuditEntry": {
         "properties": {
@@ -1935,6 +2974,15 @@
         ],
         "title": "AuthConfigOut"
       },
+      "ChangeOp": {
+        "type": "string",
+        "enum": [
+          "add",
+          "replace",
+          "remove"
+        ],
+        "title": "ChangeOp"
+      },
       "ChangeRoleRequest": {
         "properties": {
           "role": {
@@ -1946,6 +2994,32 @@
           "role"
         ],
         "title": "ChangeRoleRequest"
+      },
+      "ChangeSection": {
+        "type": "string",
+        "enum": [
+          "role",
+          "competencies",
+          "questions",
+          "screening",
+          "settings"
+        ],
+        "title": "ChangeSection"
+      },
+      "ChatRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest"
       },
       "Competency": {
         "properties": {
@@ -2027,6 +3101,17 @@
             "title": "Language Skill",
             "description": "Explicit language-skill competency: high bias risk, always human-reviewed",
             "default": false
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the AI assistant wrote it"
           }
         },
         "additionalProperties": false,
@@ -2785,6 +3870,138 @@
           "message"
         ],
         "title": "Issue"
+      },
+      "JdAnalysis": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "responsibilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Responsibilities"
+          },
+          "must_have_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Must Have Skills"
+          },
+          "nice_to_have_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Nice To Have Skills"
+          },
+          "level_signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Level Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "responsibilities",
+          "must_have_skills",
+          "nice_to_have_skills",
+          "level_signals"
+        ],
+        "title": "JdAnalysis"
+      },
+      "JdCheckOut": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/JdFinding"
+            },
+            "type": "array",
+            "title": "Findings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "findings"
+        ],
+        "title": "JdCheckOut"
+      },
+      "JdCheckRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "JdCheckRequest"
+      },
+      "JdFinding": {
+        "properties": {
+          "term_id": {
+            "type": "string",
+            "title": "Term Id"
+          },
+          "category": {
+            "$ref": "#/components/schemas/JdTermCategory"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "end": {
+            "type": "integer",
+            "title": "End"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "suggestion": {
+            "type": "string",
+            "title": "Suggestion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "term_id",
+          "category",
+          "text",
+          "start",
+          "end",
+          "why",
+          "suggestion"
+        ],
+        "title": "JdFinding",
+        "description": "One place in the job description worth a second look."
+      },
+      "JdTermCategory": {
+        "type": "string",
+        "enum": [
+          "age",
+          "gender",
+          "language_origin",
+          "disability_health",
+          "family_status",
+          "appearance",
+          "personality"
+        ],
+        "title": "JdTermCategory"
       },
       "LevelBand": {
         "type": "string",
@@ -3643,6 +4860,17 @@
             "type": "array",
             "maxItems": 12,
             "title": "Expected Signals"
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the AI assistant wrote it"
           }
         },
         "additionalProperties": false,
@@ -3868,6 +5096,118 @@
         ],
         "title": "RoleLevel"
       },
+      "RunChange": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "op": {
+            "$ref": "#/components/schemas/ChangeOp"
+          },
+          "section": {
+            "$ref": "#/components/schemas/ChangeSection"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applied",
+              "stale",
+              "rejected"
+            ],
+            "title": "Decision",
+            "default": "pending"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "op",
+          "section",
+          "summary"
+        ],
+        "title": "RunChange"
+      },
+      "RunUsage": {
+        "properties": {
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "title": "Cache Read Tokens"
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "title": "Cache Write Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "RunUsage"
+      },
       "SaveDraftOut": {
         "properties": {
           "revision": {
@@ -4044,6 +5384,17 @@
             "maxItems": 10,
             "title": "Flag If",
             "description": "Answers that raise a knock-out flag for human review"
+          },
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the AI assistant wrote it"
           }
         },
         "additionalProperties": false,
@@ -4214,6 +5565,39 @@
           "name"
         ],
         "title": "UpdateOrgRequest"
+      },
+      "UsageOut": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cache_read_tokens": {
+            "type": "integer",
+            "title": "Cache Read Tokens"
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "title": "Cache Write Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "title": "UsageOut"
       },
       "UserOut": {
         "properties": {

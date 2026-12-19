@@ -16,9 +16,15 @@ def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
         "INSERT INTO organizations (id, name, slug) VALUES (%s, %s, %s)",
         (org, f"Org {label}", f"{label}-{org.hex[:8]}"),
     )
-    conn.execute(
-        "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, %s, %s, %s)",
+    interview = conn.execute(
+        "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, %s, %s, %s) "
+        "RETURNING id",
         (org, f"Role at {label}", "software_engineering", "sde2"),
+    ).fetchone()
+    assert interview is not None
+    conn.execute(
+        "INSERT INTO ai_runs (org_id, interview_id, kind, mode) VALUES (%s, %s, 'draft', 'fake')",
+        (org, interview[0]),
     )
     conn.execute(
         "INSERT INTO candidates (org_id, email_enc, email_bidx) VALUES (%s, %s, %s)",
@@ -48,6 +54,7 @@ TENANT_SELECTS = {
     "candidates": "SELECT org_id FROM candidates WHERE org_id = ANY(%s)",
     "audit_logs": "SELECT org_id FROM audit_logs WHERE org_id = ANY(%s)",
     "team_invites": "SELECT org_id FROM team_invites WHERE org_id = ANY(%s)",
+    "ai_runs": "SELECT org_id FROM ai_runs WHERE org_id = ANY(%s)",
 }
 
 

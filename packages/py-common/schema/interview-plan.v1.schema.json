@@ -2,6 +2,51 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.gnani-interviewer.local/interview-plan.v1.json",
   "$defs": {
+    "AiOrigin": {
+      "additionalProperties": false,
+      "description": "Which AI run wrote an item (decisions.md Q5 provenance, D27).\n\nItems without it came from the library or from a person. ``reviewed`` turns\ntrue when a recruiter clicks \"Mark reviewed\"; until then publishing raises a\nwarning for the item that needs its own tick (D8).",
+      "properties": {
+        "model": {
+          "description": "Model that wrote it",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt_version": {
+          "description": "e.g. plan-draft@1",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The assistant run",
+          "title": "Run Id"
+        },
+        "reviewed": {
+          "default": false,
+          "title": "Reviewed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "model",
+        "prompt_version"
+      ],
+      "title": "AiOrigin",
+      "type": "object"
+    },
     "Anchors": {
       "additionalProperties": false,
       "description": "Behaviourally anchored rating scale, levels 1 to 4 (decisions.md Q4).",
@@ -126,6 +171,18 @@
           "description": "Explicit language-skill competency: high bias risk, always human-reviewed",
           "title": "Language Skill",
           "type": "boolean"
+        },
+        "ai": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the AI assistant wrote it"
         }
       },
       "required": [
@@ -318,6 +375,18 @@
           "maxItems": 12,
           "title": "Expected Signals",
           "type": "array"
+        },
+        "ai": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the AI assistant wrote it"
         }
       },
       "required": [
@@ -589,6 +658,18 @@
           "maxItems": 10,
           "title": "Flag If",
           "type": "array"
+        },
+        "ai": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the AI assistant wrote it"
         }
       },
       "required": [

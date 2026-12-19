@@ -4,7 +4,7 @@ An AI voice interviewer for hiring teams: set up a role, share a link, review ev
 results. [idea.md](idea.md) has the research and the phase plan, [decisions.md](decisions.md)
 the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
 
-**Status: Phase 1a, recruiter setup** (on branch `phase-1a-recruiter-setup`). Built so far:
+**Status: Phase 1b, AI setup assistant** (on branch `phase-1b-ai-assistant`). Built so far:
 - Stage 0: the Interview Plan schema and its checker; a starter library for software
   engineering, customer support and campus freshers; consent profiles; a database with tenant
   isolation, an append-only audit log and consent ledger, and encrypted candidate data;
@@ -13,9 +13,12 @@ the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
   invitations and roles; creating interviews from a template or blank; a section-by-section
   plan editor with autosave and the checker's findings next to each field; publishing frozen
   versions; closing; an audit log.
+- Phase 1b: an assistant that drafts a plan from a pasted job description and makes chat
+  edits, every suggestion reviewed before it applies; a wording check for job descriptions;
+  library-only drafts when AI isn't set up; daily limits and a usage log; a new dark look.
 
-Not built yet: the AI setup assistant (Phase 1b), candidate screens, scheduling and voice.
-[decisions.md](decisions.md) ("What's built (Phase 1a)") explains it all in plain words.
+Not built yet: candidate screens, scheduling and voice. [decisions.md](decisions.md)
+("What's built (Phase 1a)" and "(Phase 1b)") explains it all in plain words.
 
 ## Layout
 
@@ -66,6 +69,21 @@ Pulled new code? Run `make migrate` again, because new phases add tables.
 The browser only talks to the website. The website forwards `/api/v1/...` to the API
 (`API_BASE_URL`), which accepts changes only from `WEB_BASE_URL` (Origin check).
 
+### The AI assistant
+
+It works in one of three ways, set by `AI_MODE` in `.env` (default `auto`):
+
+- **Real AI (Claude Opus 5.5):** sign in once with `ant auth login   # or set ANTHROPIC_API_KEY`.
+  Run it yourself, in your own terminal: it opens a browser to a Claude Console account. The
+  API notices the sign-in within a minute, without a restart. Calls are billed to that account.
+- **Sample replies:** `AI_MODE=fake` tries the whole flow without AI (development only; the API
+  refuses to start with it when `ENVIRONMENT=prod`).
+- **No AI:** with no sign-in or key (or `AI_MODE=off`), drafts come from the starter library,
+  labelled "Made without AI", and chat is off.
+
+Limits per company per 24 hours: `AI_DAILY_DRAFTS` (20) and `AI_DAILY_CHAT_EDITS` (200).
+**Settings → AI assistant** shows which mode is on and what has been used.
+
 ### Production notes
 
 - Run the website behind a load balancer or proxy that appends the visitor's address to
@@ -74,6 +92,8 @@ The browser only talks to the website. The website forwards `/api/v1/...` to the
   website server's address in the API's `TRUSTED_PROXY_IPS`.
 - Set `ENVIRONMENT=prod`: this turns off the demo buttons and outbox and makes the session
   cookie `Secure`.
+- For the AI assistant, give the API an `ANTHROPIC_API_KEY` from your secret store. Don't
+  rely on an `ant auth login` sign-in on a server.
 
 Check a plan from a starter template (the response includes its validation report):
 

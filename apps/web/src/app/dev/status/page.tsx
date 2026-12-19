@@ -53,22 +53,22 @@ async function Status() {
       <ul className="flex flex-col gap-2" data-testid="checks">
         {checks.map((c) => (
           <li key={c.label} className="flex gap-3">
-            <span className={c.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
+            <span className={c.ok ? "text-success" : "text-destructive"}>
               {c.ok ? "OK" : "FAIL"}
             </span>
             <span className="font-medium">{c.label}</span>
-            <span className="text-zinc-600 dark:text-zinc-400">{c.detail}</span>
+            <span className="text-muted-foreground">{c.detail}</span>
           </li>
         ))}
       </ul>
       {templates.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">Starter templates</h2>
+          <h2 className="text-heading">Starter templates</h2>
           <ul className="flex flex-col gap-3">
             {templates.map((t) => (
-              <li key={t.id} className="rounded border border-zinc-200 p-4 dark:border-zinc-800">
+              <li key={t.id} className="rounded-xl border border-border bg-card p-4">
                 <div className="font-medium">{t.title}</div>
-                <div className="text-sm text-zinc-600 dark:text-zinc-400">
+                <div className="text-sm text-muted-foreground">
                   {t.family} · {t.level} · {t.duration_min} min · {t.competencies.length}{" "}
                   competencies · {t.status}
                 </div>
@@ -84,7 +84,7 @@ async function Status() {
 export default function StatusPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">System status</h1>
+      <h1 className="text-title">System status</h1>
       <Suspense fallback={<p>Checking the API…</p>}>
         <Status />
       </Suspense>

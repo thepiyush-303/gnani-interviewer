@@ -38,6 +38,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -47,83 +52,143 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
+/*
+ * One dark theme (decisions.md D29), from DESIGN.md's visual system: a black canvas,
+ * near-black and charcoal surfaces, hairline white borders, white as the action
+ * colour and one electric blue for links, focus and small signals. Only colours,
+ * type and shapes come from DESIGN.md; all wording is ours.
+ */
+:root,
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+
+  --background: #000000; /* Midnight: page canvas */
+  --foreground: #ffffff;
+  --card: #0f0f10; /* Obsidian: cards, floating panels */
+  --card-foreground: #ffffff;
+  --popover: #1c1d1f; /* Charcoal: menus, popovers */
+  --popover-foreground: #ffffff;
+  --primary: #ffffff; /* white is the action colour */
+  --primary-foreground: #000000;
+  --secondary: #1c1d1f; /* Charcoal: inputs, secondary buttons */
+  --secondary-foreground: #ffffff;
+  --muted: #1c1d1f;
+  --muted-foreground: #888b91; /* Ash: secondary text (Fog is too faint for small text) */
+  --accent: #2a2b2e; /* hover on Charcoal */
+  --accent-foreground: #ffffff;
+  --destructive: #ff6b6b;
+  --warning: #ffb764; /* Amber Glow */
+  --success: #27c93f; /* Vivid Mint */
+  --signal: #0088ff; /* Electric Signal: links, focus, small highlights */
+  --signal-soft: #60a5fa; /* Sky Wash: secondary links */
+  --border: rgb(255 255 255 / 10%); /* hairline */
+  --input: rgb(255 255 255 / 12%);
+  --ring: #0088ff;
+  --chart-1: #0088ff;
+  --chart-2: #b855e7;
+  --chart-3: #27c93f;
+  --chart-4: #ffb764;
+  --chart-5: #e6714f;
+  --radius: 0.5625rem; /* 9px: buttons and inputs */
+  --sidebar: #0f0f10;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #1c1d1f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #0088ff;
+
+  --aurora: linear-gradient(
+    180deg,
+    #000000 0.85%,
+    #112d72 33.4%,
+    #4b52aa 49.68%,
+    #a887dc 70.84%,
+    #e6c4e7 95.8%,
+    #fcdbef 107.19%
+  );
+  --aurora-wash: linear-gradient(
+    90deg,
+    rgb(25 153 232 / 15%) 2.75%,
+    rgb(164 91 242 / 15%) 99.26%
+  );
+  --shadow-card: rgb(0 0 0 / 25%) 0 1px 4px 0, rgb(0 0 0 / 10%) 0 4px 59px 0;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    font-feature-settings: "ss01" on, "cv11" on;
+  }
+  body {
+    @apply bg-background text-foreground;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: rgb(0 136 255 / 35%);
+  }
+}
+
+/* Type scale (DESIGN.md): compressed display tracking is the signature. */
+@utility text-display {
+  font-size: 3rem;
+  line-height: 1.07;
+  letter-spacing: -2.4px;
+  font-weight: 600;
+  @media (width >= 48rem) {
+    font-size: 3.75rem;
+    line-height: 1.06;
+    letter-spacing: -3.42px;
+  }
+}
+@utility text-title {
+  font-size: 1.875rem;
+  line-height: 1.2;
+  letter-spacing: -1.2px;
+  font-weight: 600;
+}
+@utility text-heading {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.6px;
+  font-weight: 600;
+}
+@utility text-body-lg {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  letter-spacing: -0.18px;
+}
+@utility text-caption {
+  font-size: 0.75rem;
+  line-height: 1.56;
+  letter-spacing: 0.14px;
+}
+@utility text-micro {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Signature surfaces. */
+@utility bg-aurora {
+  background-image: var(--aurora);
+}
+@utility bg-aurora-wash {
+  background-image: var(--aurora-wash);
+}
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+/* Links in running text. */
+@utility link {
+  color: var(--signal);
+  text-underline-offset: 3px;
+  &:hover {
+    color: #ffffff;
   }
 }

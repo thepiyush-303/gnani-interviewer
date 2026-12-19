@@ -125,6 +125,20 @@ BASE_DO_NOT_CONSIDER: tuple[DoNotConsider, ...] = (
 )
 
 
+class AiOrigin(_Strict):
+    """Which AI run wrote an item (decisions.md Q5 provenance, D27).
+
+    Items without it came from the library or from a person. ``reviewed`` turns
+    true when a recruiter clicks "Mark reviewed"; until then publishing raises a
+    warning for the item that needs its own tick (D8).
+    """
+
+    model: str = Field(min_length=1, max_length=80, description="Model that wrote it")
+    prompt_version: str = Field(min_length=1, max_length=40, description="e.g. plan-draft@1")
+    run_id: str | None = Field(default=None, max_length=64, description="The assistant run")
+    reviewed: bool = False
+
+
 class Competency(_Strict):
     id: Id
     library_ref: str | None = Field(
@@ -147,6 +161,7 @@ class Competency(_Strict):
         default=False,
         description="Explicit language-skill competency: high bias risk, always human-reviewed",
     )
+    ai: AiOrigin | None = Field(default=None, description="Set when the AI assistant wrote it")
 
     @field_validator("do_not_consider")
     @classmethod
@@ -200,6 +215,7 @@ class Question(_Strict):
     difficulty: int = Field(default=2, ge=1, le=3)
     probes: list[Probe] = Field(default_factory=list, max_length=6)
     expected_signals: list[SignalId] = Field(default_factory=list, max_length=12)
+    ai: AiOrigin | None = Field(default=None, description="Set when the AI assistant wrote it")
 
 
 class ResumeSlot(_Strict):
@@ -233,6 +249,7 @@ class ScreeningQuestion(_Strict):
         max_length=10,
         description="Answers that raise a knock-out flag for human review",
     )
+    ai: AiOrigin | None = Field(default=None, description="Set when the AI assistant wrote it")
 
     @model_validator(mode="after")
     def _options_match_type(self) -> ScreeningQuestion:

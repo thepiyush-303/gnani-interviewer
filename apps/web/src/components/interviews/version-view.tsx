@@ -58,7 +58,7 @@ export function VersionView() {
     <EditorContext value={state}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-title">
             {version.plan.role.title} · v{version.version_no}
           </h1>
           <LinkButton href={`/app/interviews/${id}`} variant="outline" size="sm" className="ml-auto">

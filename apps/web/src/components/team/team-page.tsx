@@ -97,7 +97,7 @@ export function TeamPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
+      <h1 className="text-title">Team</h1>
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <section className="flex flex-col gap-3">

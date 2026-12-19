@@ -76,9 +76,21 @@ def check_draft(data: Any) -> ValidationReport:
     return ValidationReport.from_issues(validate_plan(plan))
 
 
+_ITEM_SECTIONS = ("competencies", "questions", "screening")
+
+
 def canonical_plan(plan: InterviewPlan) -> dict[str, Any]:
-    """The plan as JSON-compatible data, with every default filled in."""
-    return plan.model_dump(mode="json")
+    """The plan as JSON-compatible data, with every default filled in.
+
+    An empty ``ai`` field (added in Phase 1b) is left out, so plans published
+    before it existed keep the same fingerprint.
+    """
+    data = plan.model_dump(mode="json")
+    for section in _ITEM_SECTIONS:
+        for item in data[section]:
+            if item.get("ai") is None:
+                item.pop("ai", None)
+    return data
 
 
 def plan_sha256(plan: InterviewPlan) -> str:

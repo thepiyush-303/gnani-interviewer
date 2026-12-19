@@ -1,9 +1,11 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-import type { LibraryTemplate, PlanMeta, RoleFamily, RoleLevel } from "@interviewer/ts-client";
+import type { AssistantStatus, LibraryTemplate, PlanMeta, RoleFamily, RoleLevel } from "@interviewer/ts-client";
 
 import { useMe } from "@/components/app/me-context";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,10 @@ import { api, call, errorMessage } from "@/lib/client";
 import { FAMILY_LABEL, LEVEL_LABEL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
-type Start = { kind: "template"; id: string } | { kind: "blank" };
+import { MIN_JD_CHARS, StatusChip } from "./editor/assistant/assistant-panel";
+import { JdFindings, useJdCheck } from "./editor/assistant/jd-findings";
+
+type Start = { kind: "template"; id: string } | { kind: "blank" } | { kind: "jd" };
 
 export function NewInterview() {
   const router = useRouter();
@@ -33,6 +38,8 @@ export function NewInterview() {
   const [duration, setDuration] = useState(25);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const findings = useJdCheck(start?.kind === "jd" ? jd : "");
 
   useEffect(() => {
     Promise.all([call(api.GET("/v1/library/templates")), call(api.GET("/v1/library/meta"))]).then(
@@ -42,6 +49,7 @@ export function NewInterview() {
       },
       (e) => setError(errorMessage(e)),
     );
+    call(api.GET("/v1/assistant/status")).then(setStatus, () => undefined);
   }, []);
 
   function pickTemplate(t: LibraryTemplate) {
@@ -70,6 +78,18 @@ export function NewInterview() {
           },
         }),
       );
+      if (start.kind === "jd") {
+        // The draft runs in the background; the editor opens with the assistant showing it.
+        try {
+          await call(
+            api.POST("/v1/interviews/{interview_id}/assistant/draft", { params: { path: { interview_id: created.id } } }),
+          );
+        } catch (e) {
+          toast.error(`The interview was created, but the draft didn't start: ${errorMessage(e)}`);
+        }
+        router.replace(`/app/interviews/${created.id}?assistant=1`);
+        return;
+      }
       router.replace(`/app/interviews/${created.id}`);
     } catch (e) {
       setError(errorMessage(e));
@@ -83,10 +103,25 @@ export function NewInterview() {
 
   return (
     <form onSubmit={submit} className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">New interview</h1>
+      <h1 className="text-title">New interview</h1>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-medium">1. Start from</h2>
+        <button type="button" onClick={() => setStart({ kind: "jd" })} className="text-left" aria-pressed={start?.kind === "jd"}>
+          <Card className={cn("transition-colors hover:ring-white/25", start?.kind === "jd" && "ring-2 ring-signal")}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sparkles className="size-4 text-signal" /> From a job description
+                <StatusChip status={status} />
+              </CardTitle>
+              <CardDescription>
+                Paste the job description and the assistant drafts competencies, questions and screening.
+                Every part arrives as a suggestion for you to accept or reject.
+                {status?.mode === "library_only" && " AI isn't set up, so the draft comes from the starter library (marked “Made without AI”)."}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </button>
         <div className="grid gap-3 sm:grid-cols-2">
           {templates.map((t) => (
             <button
@@ -96,7 +131,7 @@ export function NewInterview() {
               className="text-left"
               aria-pressed={start?.kind === "template" && start.id === t.id}
             >
-              <Card className={cn("h-full transition-colors hover:border-primary/60", start?.kind === "template" && start.id === t.id && "border-primary ring-2 ring-primary/30")}>
+              <Card className={cn("h-full transition-colors hover:ring-white/25", start?.kind === "template" && start.id === t.id && "ring-2 ring-signal")}>
                 <CardHeader>
                   <CardTitle className="text-base">{t.title}</CardTitle>
                   <CardDescription>
@@ -108,7 +143,7 @@ export function NewInterview() {
             </button>
           ))}
           <button type="button" onClick={() => setStart({ kind: "blank" })} className="text-left" aria-pressed={start?.kind === "blank"}>
-            <Card className={cn("h-full transition-colors hover:border-primary/60", start?.kind === "blank" && "border-primary ring-2 ring-primary/30")}>
+            <Card className={cn("h-full transition-colors hover:ring-white/25", start?.kind === "blank" && "ring-2 ring-signal")}>
               <CardHeader>
                 <CardTitle className="text-base">Blank interview</CardTitle>
                 <CardDescription>Pick competencies and questions yourself, from the library or your own.</CardDescription>
@@ -124,7 +159,7 @@ export function NewInterview() {
       {start && (
         <section className="flex flex-col gap-3">
           <h2 className="font-medium">2. About the job</h2>
-          {start.kind === "blank" && meta && (
+          {start.kind !== "template" && meta && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="family">Role family</Label>
@@ -175,11 +210,26 @@ export function NewInterview() {
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="jd">Job description (optional)</Label>
-            <Textarea id="jd" rows={6} maxLength={20000} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the job description. You'll use it to explain why each competency matters for this job." />
+            <Label htmlFor="jd">{start.kind === "jd" ? "Job description" : "Job description (optional)"}</Label>
+            <Textarea
+              id="jd"
+              rows={start.kind === "jd" ? 10 : 6}
+              maxLength={20000}
+              required={start.kind === "jd"}
+              minLength={start.kind === "jd" ? MIN_JD_CHARS : undefined}
+              value={jd}
+              onChange={(e) => setJd(e.target.value)}
+              placeholder={
+                start.kind === "jd"
+                  ? "Paste the full job description: responsibilities, skills and level."
+                  : "Paste the job description. You'll use it to explain why each competency matters for this job."
+              }
+            />
+            {start.kind === "jd" && <JdFindings findings={findings} />}
           </div>
-          <Button type="submit" disabled={busy} className="self-start">
-            {busy ? "Creating…" : "Create draft"}
+          <Button type="submit" disabled={busy || (start.kind === "jd" && jd.trim().length < MIN_JD_CHARS)} className="self-start">
+            {start.kind === "jd" && <Sparkles />}
+            {busy ? "Creating…" : start.kind === "jd" ? "Create and draft" : "Create draft"}
           </Button>
         </section>
       )}

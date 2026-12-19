@@ -1,10 +1,11 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { Sparkles } from "lucide-react";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { InterviewDetail, Issue, PlanMeta, SaveDraftOut } from "@interviewer/ts-client";
+import type { ApplyOut, InterviewDetail, Issue, PlanMeta, SaveDraftOut } from "@interviewer/ts-client";
 
 import { useMe } from "@/components/app/me-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,8 +22,11 @@ import { LinkButton } from "@/components/ui/link-button";
 import { ApiError, api, call, errorMessage } from "@/lib/client";
 import { formatDate } from "@/lib/labels";
 import { asDraft, type Draft } from "@/lib/plan-draft";
+import { cn } from "@/lib/utils";
 
 import { StatusBadge } from "../status-badge";
+import { AssistantPanel } from "./assistant/assistant-panel";
+import { useAssistant } from "./assistant/use-assistant";
 import { EditorContext, type EditorState, type Library, type OuterFields, type TabId } from "./context";
 import { IssueCounts } from "./field-issues";
 import { PlanTabs } from "./plan-tabs";
@@ -103,8 +107,13 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
+  // Opened from "New interview → From a job description" with ?assistant=1 (D25).
+  const searchParams = useSearchParams();
+  const [assistantOpen, setAssistantOpen] = useState(() => searchParams.get("assistant") === "1");
   const draftRef = useRef(draft);
   const fieldsRef = useRef(fields);
+  // Editing pauses while the assistant's accepted changes are being applied.
+  const pausedRef = useRef(false);
   const readOnly = !detail.can_edit;
 
   const onSaved = useCallback((out: SaveDraftOut) => {
@@ -115,7 +124,7 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
 
   const edit = useCallback(
     (change: (d: Draft) => void) => {
-      if (readOnly) return;
+      if (readOnly || pausedRef.current) return;
       const next = structuredClone(draftRef.current);
       change(next);
       draftRef.current = next;
@@ -127,13 +136,46 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
 
   const setField = useCallback(
     (name: keyof OuterFields, value: string) => {
-      if (readOnly) return;
+      if (readOnly || pausedRef.current) return;
       const next = { ...fieldsRef.current, [name]: value };
       fieldsRef.current = next;
       setFields(next);
       autosave.schedule({ plan: draftRef.current, fields: next });
     },
     [readOnly, autosave],
+  );
+
+  // The API saved the draft with the accepted changes: show it and continue from its revision.
+  const onApplied = useCallback(
+    (out: ApplyOut) => {
+      const next = asDraft(out.draft_plan);
+      draftRef.current = next;
+      setDraft(next);
+      setIssues(out.report.issues);
+      autosave.setRevision(out.revision);
+      setDetail((d) => ({
+        ...d,
+        draft_revision: out.revision,
+        has_unpublished_changes: out.has_unpublished_changes,
+        updated_at: out.updated_at,
+      }));
+    },
+    [autosave],
+  );
+  const pauseEditing = useCallback((paused: boolean) => {
+    pausedRef.current = paused;
+  }, []);
+  const assistant = useAssistant({
+    interviewId: detail.id,
+    canWrite: !readOnly && detail.status !== "closed",
+    flush: autosave.flush,
+    currentRevision: autosave.currentRevision,
+    pauseEditing,
+    onApplied,
+  });
+  const pendingSuggestions = assistant.runs.reduce(
+    (n, run) => n + run.changes.filter((c) => (c.decision ?? "pending") === "pending").length,
+    0,
   );
 
   const state: EditorState = useMemo(
@@ -189,77 +231,95 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
 
   return (
     <EditorContext value={state}>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{draft.role.title || detail.title}</h1>
-          <StatusBadge status={detail.status} />
-          {detail.current_version_no && <span className="text-sm text-muted-foreground">live: v{detail.current_version_no}</span>}
-          {detail.status === "published" && detail.has_unpublished_changes && (
-            <span className="text-sm text-amber-700 dark:text-amber-400">unpublished edits</span>
-          )}
-          <div className="ml-auto flex items-center gap-3">
-            {!readOnly && (
-              <span className={autosave.status === "error" || autosave.status === "conflict" ? "text-sm text-destructive" : "text-sm text-muted-foreground"} aria-live="polite">
-                {SAVE_LABEL[autosave.status]}
-              </span>
+      <div className={cn("grid items-start gap-6", assistantOpen && "lg:grid-cols-[minmax(0,1fr)_400px]")}>
+  <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-title">{draft.role.title || detail.title}</h1>
+            <StatusBadge status={detail.status} />
+            {detail.current_version_no && <span className="text-sm text-muted-foreground">live: v{detail.current_version_no}</span>}
+            {detail.status === "published" && detail.has_unpublished_changes && (
+              <span className="text-sm text-warning">unpublished edits</span>
             )}
-            <IssueCounts issues={issues} />
-            {detail.status === "published" && can("interviews.write") && (
-              <Button variant="outline" onClick={() => setCloseOpen(true)}>
-                Close interview
+            <div className="ml-auto flex items-center gap-3">
+              {!readOnly && (
+                <span className={autosave.status === "error" || autosave.status === "conflict" ? "text-sm text-destructive" : "text-sm text-muted-foreground"} aria-live="polite">
+                  {SAVE_LABEL[autosave.status]}
+                </span>
+              )}
+              <IssueCounts issues={issues} />
+              <Button variant="outline" onClick={() => setAssistantOpen((o) => !o)} aria-pressed={assistantOpen}>
+                <Sparkles className="text-signal" /> Assistant
+                {pendingSuggestions > 0 && (
+                  <span className="rounded-full bg-signal px-1.5 text-xs text-white">{pendingSuggestions}</span>
+                )}
               </Button>
-            )}
-            {!readOnly && detail.status !== "closed" && (
-              <Button onClick={openPublish} disabled={!canPublish || autosave.status === "conflict"}>
-                {detail.status === "draft" ? "Publish" : detail.has_unpublished_changes ? `Publish changes as v${latest + 1}` : "Published"}
-              </Button>
-            )}
+              {detail.status === "published" && can("interviews.write") && (
+                <Button variant="outline" onClick={() => setCloseOpen(true)}>
+                  Close interview
+                </Button>
+              )}
+              {!readOnly && detail.status !== "closed" && (
+                <Button onClick={openPublish} disabled={!canPublish || autosave.status === "conflict"}>
+                  {detail.status === "draft" ? "Publish" : detail.has_unpublished_changes ? `Publish changes as v${latest + 1}` : "Published"}
+                </Button>
+              )}
+            </div>
           </div>
+
+          {autosave.status === "conflict" && (
+            <Alert variant="destructive">
+              <AlertTitle>Someone else saved this interview while you were editing</AlertTitle>
+              <AlertDescription>
+                To avoid overwriting their work, your latest changes were not saved. Reload to see their
+                version (your unsaved changes will be lost).
+                <div className="mt-2">
+                  <Button size="sm" variant="outline" onClick={onReload}>
+                    Reload
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+          {autosave.status === "error" && (
+            <Alert variant="destructive">
+              <AlertTitle>Couldn&apos;t save</AlertTitle>
+              <AlertDescription>
+                {autosave.error}
+                <div className="mt-2">
+                  <Button size="sm" variant="outline" onClick={() => void autosave.retry()}>
+                    Try again
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+          {detail.status === "closed" && (
+            <Alert>
+              <AlertTitle>Closed{detail.closed_at ? ` on ${formatDate(detail.closed_at)}` : ""}</AlertTitle>
+              <AlertDescription>Closing is final: this interview can no longer be edited or published.</AlertDescription>
+            </Alert>
+          )}
+          {readOnly && detail.status !== "closed" && (
+            <p className="text-sm text-muted-foreground">You can view this interview; your role can&apos;t edit it.</p>
+          )}
+          {detail.status === "published" && !readOnly && (
+            <p className="text-sm text-muted-foreground">
+              Candidates use the live version (v{detail.current_version_no}). Your edits here are a new draft until you publish them.
+            </p>
+          )}
+
+          <PlanTabs tab={tab} onTab={setTab} interviewId={detail.id} versions={detail.versions} />
         </div>
-
-        {autosave.status === "conflict" && (
-          <Alert variant="destructive">
-            <AlertTitle>Someone else saved this interview while you were editing</AlertTitle>
-            <AlertDescription>
-              To avoid overwriting their work, your latest changes were not saved. Reload to see their
-              version (your unsaved changes will be lost).
-              <div className="mt-2">
-                <Button size="sm" variant="outline" onClick={onReload}>
-                  Reload
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
+        {assistantOpen && (
+          <AssistantPanel
+            assistant={assistant}
+            jobDescription={fields.job_description}
+            hasPlan={draft.competencies.length > 0 || draft.questions.length > 0}
+            readOnly={readOnly || detail.status === "closed"}
+            onClose={() => setAssistantOpen(false)}
+            onEditJd={() => setTab("role")}
+          />
         )}
-        {autosave.status === "error" && (
-          <Alert variant="destructive">
-            <AlertTitle>Couldn&apos;t save</AlertTitle>
-            <AlertDescription>
-              {autosave.error}
-              <div className="mt-2">
-                <Button size="sm" variant="outline" onClick={() => void autosave.retry()}>
-                  Try again
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
-        {detail.status === "closed" && (
-          <Alert>
-            <AlertTitle>Closed{detail.closed_at ? ` on ${formatDate(detail.closed_at)}` : ""}</AlertTitle>
-            <AlertDescription>Closing is final: this interview can no longer be edited or published.</AlertDescription>
-          </Alert>
-        )}
-        {readOnly && detail.status !== "closed" && (
-          <p className="text-sm text-muted-foreground">You can view this interview; your role can&apos;t edit it.</p>
-        )}
-        {detail.status === "published" && !readOnly && (
-          <p className="text-sm text-muted-foreground">
-            Candidates use the live version (v{detail.current_version_no}). Your edits here are a new draft until you publish them.
-          </p>
-        )}
-
-        <PlanTabs tab={tab} onTab={setTab} interviewId={detail.id} versions={detail.versions} />
       </div>
 
       <PublishDialog

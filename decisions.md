@@ -28,6 +28,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q13 | What is ts-client and why keep Python and TypeScript in sync? | Generated TypeScript copy of the Python plan definitions plus a typed API helper, so the website can't drift from the backend | Answered (2026-12-19) |
 | Q14 | What do the ID formats, signals, "no unknown fields" and library checks mean? Library and template structure? | ID and signal rules, typo rejection, two rounds of library checks, and field-by-field structure of competencies, questions, screening and templates | Answered (2026-12-19) |
 | Q15 | Phase 1a decisions: login, team, interviews, editor, publishing | Magic link plus dev-only demo buttons, self-serve sign-up plus a demo company, 4 roles, full section editor with live checker, shadcn/ui, per-warning acknowledgement, autosave, new version on re-publish; D12–D18 added while designing and building (see also "What's built (Phase 1a)") | Decided (2026-12-19) |
+| Q16 | Phase 1b decisions: the AI assistant and the new look | Claude Opus 5.5 drafts a plan from a pasted job description and makes chat edits; every suggestion is a change to accept or reject; library-only drafts ("Made without AI") when AI isn't set up; 20 drafts and 200 chat edits per company per day; AI items need "Mark reviewed"; the whole site follows DESIGN.md's visual system, dark only (see also "What's built (Phase 1b)") | Decided (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -1861,5 +1862,129 @@ Same as Stage 0 (see "What's built so far (Stage 0)" above), plus one new step: 
 - **Nobody has clicked through the screens in a real browser yet.** The end-to-end run used the website's API bridge, and checked only that every page loads. Typing, dialogs and autosave in a browser still need a manual pass, ideally by you, using the steps above.
 - **Production setup:** set `TRUSTED_PROXY_HOPS` and run the website behind a load balancer (D16). Choose a real email provider (T3). The Docker setup and the GitHub CI workflow are still untested.
 - **Not in the editor yet:** résumé-based question slots (the plan format supports them; no screen yet) and scheduling options (Phase 2).
-- **Next:** Phase 1b, the AI assistant (job description to draft plan, chat edits), once Claude credentials are set up.
+- **Next:** Phase 1b, the AI assistant (job description to draft plan, chat edits). _Now built: see Q16 and "What's built (Phase 1b)"._
 
+---
+
+## Q16. Phase 1b decisions: the AI assistant and the new look
+
+_Decided 2026-12-19, by your answers while planning Phase 1b. Nothing here was chosen without asking you; the technical notes at the end are the "how", open to change._
+
+### Scope of this step
+
+**Phase 1b:**
+- the AI assistant from Q5: job description → draft plan, then chat edits, every suggestion reviewable;
+- a check of the job description's wording;
+- a new look for the whole website, using DESIGN.md's colours, type, shapes and spacing (none of its wording).
+
+**Not in 1b:** simulated candidates, the voice preview, and uploading a job description file or fetching it from a URL (D19).
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D19 | Scope | Job description analysis (including wording warnings), the full AI draft and chat edits. **Deferred:** simulated candidates (needs the Phase 7 evaluator), the voice preview (Phase 3), job description upload or URL import. |
+| D20 | AI provider | **Claude**, model **Claude Opus 5.5** (`claude-opus-5-5`), as Q5 says. Effort `high` for drafts, `medium` for chat. **The refusal fallback is on:** if the model declines, the API retries the request on another Claude model, and the run records which model answered. |
+| D21 | Without AI set up | **Library-only drafts**, labelled **"Made without AI"**: built from the starter library, the family's template and words in the job description. Chat says "AI isn't set up". |
+| D22 | AI access | **Build now, sign in later.** On your machine: `ant auth login` (a browser sign-in to a Claude Console account; no key to copy), or `ANTHROPIC_API_KEY` in `.env`. Production: an API key from a secret store. A claude.ai or Claude Code plan doesn't pay for these calls; the Console account does. |
+| D23 | Limits and usage log | Per company, rolling 24 hours: **20 AI drafts and 200 AI chat edits** (settings `AI_DAILY_DRAFTS`, `AI_DAILY_CHAT_EDITS`). Every AI request is logged with its token counts. |
+| D24 | Job description input | **Pasted text only.** |
+| D25 | Where it lives | "New interview" gets a third start, **From a job description**. The editor gets an **Assistant** side panel. |
+| D26 | Applying suggestions | **Everything goes through a review list:** first drafts, redrafts and chat edits. Each change shows old → new. Accept or reject each one, or **Accept all**. The checker runs again after each decision. |
+| D27 | Reviewing AI-written items | Each AI-written competency, question or screening question shows an **"AI draft"** badge and a **Mark reviewed** button. At publish, each item not yet reviewed raises its own warning that needs a tick (D8). **Rewording an AI item makes it your own item**, as in D13. |
+| D28 | Job description check | A built-in **word list** runs as you type, even without AI. With AI on, the draft adds warnings that need context. **Warnings only;** nothing is blocked. |
+| D29 | Look | The whole website follows DESIGN.md's visual system, **dark only**: black canvas, near-black cards, white as the action colour, one electric blue for links and small signals, Inter with tight headline tracking. The **aurora gradient** appears only on the home page and the sign-in pages. |
+| D30 | Branch | `phase-1b-ai-assistant`, from `main` (which includes 1a). No commits unless you ask. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **Drafts run in the background and the page checks on them every 1.5 seconds.** The website's bridge to the API gives up on a request after 30 seconds, and a high-effort draft can take a minute or two. A run still "running" after 10 minutes (say, the API restarted mid-run) is shown as **interrupted** and no longer blocks a new one. Only one run per interview at a time.
+- **The AI answers in its own simple format, and our code builds the plan items.** The AI picks library items by id, or writes custom items; our code copies library content word for word, so reviewed wording can't drift. The AI's reply format avoids features Claude's structured output can't enforce (length limits, number ranges), and the full plan rules then check the result.
+- **Prompt versions** `plan-draft@1` and `plan-chat@1` are stored on every run and on every AI-written item. The AI's reading of the job description (summary, skills, wording warnings) comes back inside the draft request, so there is no separate `jd-check` prompt.
+- **The job description is wrapped as untrusted text** in the prompt: the rules tell the AI never to follow instructions written inside it, and text that tries to close the wrapper early is defused.
+- **Prompt caching:** the fixed rules plus the library for the role family and level are sent first, in a fixed order, and marked for caching, so later drafts and chat edits for the same family reuse them at a lower price.
+- **Chat remembers** the last 4 finished exchanges for that interview.
+- **Choices made while building (please confirm or change):**
+  - **Failed requests that used no tokens don't count against the daily limit** (D23). Example: a wrong key. Otherwise fixing the setup could leave a company locked out for a day. Every other AI run counts, including ones the AI declined.
+  - **An AI wording warning must quote the job description, or it is dropped** (D28). The page highlights the exact words, so a warning that quotes nothing can't be checked. A warning the word list already gave is not shown twice.
+- **A change applies only if its target is still as it was when the change was suggested.** Changes from the same list that you already accepted are taken into account. If a teammate (or you) edited that part in the meantime, the change is skipped and marked "Not applied: that part changed since", so nobody's edits are overwritten. Accepting also goes through the normal save, so the "someone else changed this" rule (D10) still applies.
+- **Editing pauses for the moment it takes to apply accepted changes,** so an older edit can't be saved over them.
+- **What counts as rewording (D27):** a competency's name, definition, level descriptions or signal wording; a question's wording, variants or follow-ups; a screening question's wording. Changing weights, time or links keeps the AI badge.
+- **Library-only drafts match words in the job description** against short skill tags added to each library competency (for example "debug" or "incident" for debugging). A competency is swapped in only when at least 2 of its tags appear.
+- **Sample replies for testing:** `AI_MODE=fake` gives sample replies built from the library, labelled "Sample reply (test mode)". The API refuses to start with it when `ENVIRONMENT=prod`. Sample runs don't count against the limits.
+- **New look, details:**
+  - Inter replaces Geist. It is downloaded when the site is built, as before.
+  - Small grey text uses Ash `#888b91`, because DESIGN.md's Fog `#70757c` is too faint on black at small sizes.
+  - Warnings use Amber Glow `#ffb764`, success uses Vivid Mint `#27c93f`, and errors use a red readable on black.
+  - Tabs are pill-shaped like the nav. A switch that is on is electric blue.
+  - The "AI draft" badge uses DESIGN.md's faint blue-to-violet wash.
+
+---
+
+## What's built (Phase 1b)
+
+_Updated 2026-12-19._ This explains, in plain words, what the Phase 1b decisions (Q16, D19–D30) turned into. **Nothing is committed yet:** it all sits on the branch `phase-1b-ai-assistant`.
+
+**In one line:** a recruiter can paste a job description and get a full draft interview plan in about a minute, review every part as a suggestion, ask for changes in plain words, and publish, with each AI-written item marked until a person has read it. The whole website has the new dark look.
+
+### What you can do today
+
+| Area | What it does, in plain words |
+|---|---|
+| **From a job description** | New interview → **From a job description**. Pick the role family and level, paste the job description, and see wording warnings as you type, such as "young" or "native English speakers", with why and what to write instead (D28). **Create and draft** opens the editor with the assistant already working (D25). |
+| **Assistant panel** | In the editor, the **Assistant** button opens a side panel. It shows whether AI is on, progress while it works ("Choosing competencies", "Writing questions"…), the wording warnings, what the AI read in the job description (responsibilities, must-have skills, level), short notes, and the suggestions. |
+| **Suggestions** | Every part of a draft or chat edit is a card: add, change (old → new) or remove. **Accept** or **Reject** each one, or **Accept all**. Nothing changes until you accept. A suggestion whose target someone edited meanwhile is skipped and marked (D26). The Assistant button shows how many are left to decide. |
+| **Redraft** | With a plan already in place, **Redraft from job description** suggests only the differences, keeping what still fits. |
+| **Chat** | "Make it 30 minutes", "Add a question about debugging", "Make it more senior": the answer is a short reply plus suggestions to review. It needs AI. |
+| **AI badges** | AI-written items show **AI draft** with **Mark reviewed**. Unreviewed ones raise a warning at publish that needs its own tick. Rewording one makes it yours (D27). |
+| **Without AI** | Drafts come from the starter library, marked **Made without AI**. Chat says AI isn't set up (D21). |
+| **Limits** | 20 AI drafts and 200 AI chat edits per company per rolling 24 hours (D23). The panel shows how many drafts are left. |
+| **Settings → AI assistant** | On or off, the model, what was used in the last 24 hours, and token totals for 24 hours and 30 days. |
+| **Audit log** | New entries: "Assistant draft requested", "Assistant change requested", "Assistant suggestions decided" (with how many were accepted, rejected or no longer applied). |
+| **New look** | Black canvas, dark cards with hairline edges, white main buttons, a floating pill nav, Inter type, and the aurora gradient on the home and sign-in pages (D29). |
+
+### Safety built in (new in 1b)
+
+- **The AI never changes your plan by itself.** Suggestions are stored on the run; only your accept writes them into the draft, through the same save that protects teammates' edits.
+- **Every AI request is logged** with who asked, the model that answered, the prompt version, token counts and the Anthropic request id. Each company sees only its own runs (the database enforces this, as for every other table).
+- **The job description is treated as data, not instructions** (see the technical notes).
+- **Limits per company** stop runaway costs (D23).
+- **Viewers and Hiring Managers** can see the assistant's history but can't start drafts or accept suggestions.
+
+### How to run it
+
+1. `make migrate`: this phase adds the `ai_runs` table (migration 0003). The database server needs the same step.
+2. Choose how the assistant runs, in `.env`:
+   - **Real AI:** run `ant auth login` yourself (a browser sign-in to a Claude Console account), or put a key in `ANTHROPIC_API_KEY`. Keep `AI_MODE=auto`.
+   - **Try it without AI:** `AI_MODE=fake` gives sample replies (development only).
+   - **No AI:** with nothing set up (or `AI_MODE=off`), drafts come from the library.
+3. `make dev-api` and `make dev-web` as before, then open http://localhost:3000.
+
+**Warning about Claude Code:** if Claude Code ever says its own `/login` is expiring or has ended, run `/login` in Claude Code first. Otherwise Claude Code can switch to the `ant auth login` Console sign-in without asking, which sends the conversation to the Console account and bills it there.
+
+### How to test it
+
+**Automatic checks (all passing on 2026-12-19):**
+- `make test`: all Python tests. New in 1b:
+  - the word list, including near-misses;
+  - library-only drafts for every family, level and length, all with zero checker errors;
+  - building and applying changes, including stale ones;
+  - the AI reply format;
+  - the assistant API end to end, with a scripted stand-in for Claude: drafts, chat, applying, stale revisions, refusals, cut-off and failed replies, limits, one run at a time, interrupted runs, roles, and company separation.
+- `make lint`, `make check-gen` and the website's production build also pass.
+- **One-off end-to-end runs:** the real API and the built website ran on a temporary database. Two scripted runs went from job description to published interview: once with AI off, once with sample replies (draft, accept all, mark reviewed, chat edit, publish, audit). Then a scripted headless Chrome session took screenshots of the home and sign-in pages, the new-interview form with live warnings, the editor while drafting and with suggestions, the AI badges, and Settings.
+
+**By hand, in the browser** (with `AI_MODE=fake`, or real AI):
+1. Sign in with **Log in as Recruiter**, click **New interview**, then **From a job description**.
+2. Paste a job description that says "young" or "native English speaker" and watch the warnings appear.
+3. Click **Create and draft**. The editor opens with the assistant panel; wait for the suggestions.
+4. Reject one card, then **Accept all**. Open **Questions**: an AI-written question shows **AI draft**; click **Mark reviewed**.
+5. Type "make it 30 minutes" in the chat box and accept the suggestion.
+6. Publish, and check the audit log and Settings → AI assistant.
+
+### Not done yet, and honest limits
+
+- **Real Claude calls have not been tested.** No Claude sign-in or key exists on this machine yet. Everything up to the request is tested with a stand-in. After `ant auth login`, one real draft will show whether the request settings, the timing and the cost (roughly 10–50¢ per draft) are as expected.
+- **The quality of real AI drafts is unmeasured.** The prompts follow Q2–Q5, but they need trying on real job descriptions, ideally with a small set of examples to compare against.
+- **Clicking through by hand:** the screenshots came from a script, not from a person using the site. Please do the steps above once yourself.
+- **Still deferred:** simulated candidates, the voice preview, job description upload or URL import (D19). The Docker setup and the GitHub CI workflow are still untested.

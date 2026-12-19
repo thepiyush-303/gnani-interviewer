@@ -357,3 +357,59 @@ SECURITY_DEFINER_FUNCTIONS = ("app_user_memberships(uuid)", "app_find_team_invit
 """Cross-org lookups that row-level security would otherwise hide (migration 0002)."""
 APPEND_ONLY_TABLES = ("audit_logs", "consents")
 IMMUTABLE_TABLES = ("interview_versions", "notice_versions")
+
+
+AI_RUN_KINDS = ("draft", "chat")
+AI_RUN_MODES = ("ai", "library_only", "fake")
+AI_RUN_STATUSES = ("running", "done", "failed", "refused", "interrupted")
+
+
+class AiRun(Base):
+    """One assistant request and its result: also the AI usage log (decisions.md D23).
+
+    ``base_plan`` is the draft the suggestions were made against; with the
+    ``decisions`` already taken it tells which changes still apply (D26).
+    Tenant-scoped (row-level security, migration 0003).
+    """
+
+    __tablename__ = "ai_runs"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("kind", AI_RUN_KINDS), name="kind"),
+        CheckConstraint(_in("mode", AI_RUN_MODES), name="mode"),
+        CheckConstraint(_in("status", AI_RUN_STATUSES), name="status"),
+        Index(None, "org_id", "created_at"),
+        Index(None, "interview_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk(index=False)
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interviews.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'running'"))
+    stage: Mapped[str | None] = mapped_column(Text)
+    """Progress shown while running, e.g. "Choosing competencies"."""
+    model_requested: Mapped[str | None] = mapped_column(Text)
+    model_served: Mapped[str | None] = mapped_column(Text)
+    """Differs from the requested model when the refusal fallback answered."""
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    effort: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str | None] = mapped_column(Text)
+    """The recruiter's chat message."""
+    base_plan: Mapped[dict[str, Any] | None]
+    base_revision: Mapped[int | None] = mapped_column(Integer)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    """Changes, notes, the chat reply and the job description analysis."""
+    decisions: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    """``[{change_id, status, by, at}]`` in the order they were taken."""
+    input_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    output_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    request_id: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+    finished_at: Mapped[dt.datetime | None]

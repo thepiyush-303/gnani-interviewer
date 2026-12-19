@@ -7,7 +7,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from interviewer_api.db import make_engine, make_sessionmaker
-from interviewer_api.routes import audit_log, auth, dev, health, interviews, library, plans, team
+from interviewer_api.routes import (
+    assistant,
+    audit_log,
+    auth,
+    dev,
+    health,
+    interviews,
+    library,
+    plans,
+    team,
+)
 from interviewer_api.settings import ApiSettings
 
 
@@ -31,6 +41,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessions = make_sessionmaker(engine)
+    # The assistant's model. None: chosen per run from AI_MODE and the credentials
+    # found (Claude, or sample replies). Tests put a scripted model here.
+    app.state.plan_model = None
 
     app.add_middleware(
         CORSMiddleware,
@@ -44,6 +57,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(team.router)
     app.include_router(interviews.router)
+    app.include_router(assistant.router)
     app.include_router(audit_log.router)
     # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
     app.include_router(dev.router)

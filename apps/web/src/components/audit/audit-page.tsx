@@ -23,6 +23,9 @@ const ACTION_LABEL: Record<string, string> = {
   "interview.draft_edited": "Draft edited",
   "interview.published": "Interview published",
   "interview.closed": "Interview closed",
+  "ai.draft_requested": "Assistant draft requested",
+  "ai.chat_requested": "Assistant change requested",
+  "ai.changes_applied": "Assistant suggestions decided",
   "demo.seeded": "Demo data created",
 };
 
@@ -34,6 +37,11 @@ const DETAIL_LABEL: Record<string, string> = {
   to: "to",
   version_no: "version",
   template_id: "template",
+  mode: "mode",
+  model: "model",
+  applied: "accepted",
+  stale: "no longer applied",
+  rejected: "rejected",
 };
 
 function details(entry: AuditEntry): string {
@@ -85,7 +93,7 @@ export function AuditPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+      <h1 className="text-title">Audit log</h1>
       <p className="max-w-3xl text-sm text-muted-foreground">
         Every change in this company, newest first. Entries can&apos;t be edited or deleted. Draft edits are
         recorded at most once per person per interview every 15 minutes.

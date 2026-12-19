@@ -64,6 +64,17 @@ export type VersionSummary = Schemas["VersionSummary"];
 export type VersionDetail = Schemas["VersionDetail"];
 export type ApiErrorDetail = Schemas["ApiErrorDetail"];
 
+// AI assistant (decisions.md Q16)
+export type AiOrigin = Schemas["AiOrigin"];
+export type AssistantStatus = Schemas["AssistantStatus"];
+export type AssistantRun = Schemas["AssistantRun"];
+export type RunChange = Schemas["RunChange"];
+export type JdFinding = Schemas["JdFinding"];
+export type JdTermCategory = Schemas["JdTermCategory"];
+export type AiJdFinding = Schemas["AiJdFinding"];
+export type JdAnalysis = Schemas["JdAnalysis"];
+export type ApplyOut = Schemas["ApplyOut"];
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

@@ -12,6 +12,7 @@ dependencies = [
     "asyncpg>=0.30",
     "psycopg[binary]>=3.2",
     "alembic>=1.14",
+    "anthropic>=1",
 ]
 
 [tool.uv.sources]

@@ -6,6 +6,7 @@
  * helpers only keep the editor's own changes tidy (ids, signal ids, provenance).
  */
 import type {
+  AiOrigin,
   Competency,
   InterviewSettings,
   Issue,
@@ -220,9 +221,21 @@ export function blankScreening(draft: Draft): ScreeningQuestion {
 /**
  * D13: rewording a library question (its text, variants or probes) makes it the
  * recruiter's own question. `library_ref` stays, recording where it was adapted from.
+ * D27: the same for a question the AI wrote; its AI provenance is dropped.
  */
 export function markReworded(question: Question): Question {
+  if (question.ai) return { ...question, source: "recruiter", ai: null };
   return question.source === "library" ? { ...question, source: "recruiter" } : question;
+}
+
+/** D27: rewording an AI-written competency or screening question makes it the recruiter's own. */
+export function dropAi<T extends { ai?: AiOrigin | null }>(item: T): T {
+  return item.ai ? { ...item, ai: null } : item;
+}
+
+/** An AI-written item nobody has marked reviewed yet (each raises a publish warning). */
+export function needsReview(item: { ai?: AiOrigin | null }): boolean {
+  return Boolean(item.ai && !item.ai.reviewed);
 }
 
 export function moveItem<T>(items: T[], from: number, to: number): T[] {

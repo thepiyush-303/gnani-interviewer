@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ANCHOR_LEVELS, DO_NOT_CONSIDER_LABEL, FAMILY_LABEL } from "@/lib/labels";
 import {
   blankCompetency,
+  dropAi,
   competencyFromLibrary,
   issuesAt,
   nextSignalId,
@@ -22,6 +23,7 @@ import {
   type Draft,
 } from "@/lib/plan-draft";
 
+import { AiBadge } from "./assistant/ai-badge";
 import { Field, SectionIntro } from "./bits";
 import { useBand, useEditor } from "./context";
 import { FieldIssues, IssueCounts } from "./field-issues";
@@ -164,10 +166,13 @@ function CompetencyCard({
   const { draft, edit, readOnly, issues, meta } = useEditor();
   const path = `competencies[${index}]`;
   const own = issuesAt(issues, path, true);
-  const change = (fn: (c: Competency) => void) =>
+  // `reworded`: the recruiter changed the wording, so an AI item becomes theirs (D27).
+  const change = (fn: (c: Competency) => void, reworded = false) =>
     edit((d) => {
       const c = d.competencies[index];
-      if (c) fn(c);
+      if (!c) return;
+      fn(c);
+      if (reworded) d.competencies[index] = dropAi(c);
     });
   const dnc = new Set(comp.do_not_consider ?? meta.base_do_not_consider);
   const questionCount = draft.questions.filter((q) => q.competency_ids.includes(comp.id)).length;
@@ -182,6 +187,7 @@ function CompetencyCard({
           <Badge variant="outline">{comp.library_ref ? "Library" : "Your own"}</Badge>
           {comp.language_skill && <Badge variant="destructive">Language skill</Badge>}
         </button>
+        <AiBadge ai={comp.ai} readOnly={readOnly} onReviewed={() => change((c) => void (c.ai = c.ai && { ...c.ai, reviewed: true }))} />
         <span className="text-sm text-muted-foreground">
           weight {comp.weight} · {questionCount} question{questionCount === 1 ? "" : "s"}
         </span>
@@ -202,7 +208,7 @@ function CompetencyCard({
                 value={comp.name}
                 maxLength={80}
                 disabled={readOnly}
-                onChange={(e) => change((c) => void (c.name = e.target.value))}
+                onChange={(e) => change((c) => void (c.name = e.target.value), true)}
                 onBlur={() => {
                   if (!AUTO_ID.test(comp.id) || !comp.name.trim()) return;
                   edit((d) => {
@@ -250,7 +256,7 @@ function CompetencyCard({
               maxLength={500}
               value={comp.definition}
               disabled={readOnly}
-              onChange={(e) => change((c) => void (c.definition = e.target.value))}
+              onChange={(e) => change((c) => void (c.definition = e.target.value), true)}
             />
             <FieldIssues issues={issuesAt(issues, `${path}.definition`)} />
           </Field>
@@ -286,7 +292,7 @@ function CompetencyCard({
                   onChange={(e) =>
                     change((c) => {
                       c.anchors = { ...c.anchors, [field]: e.target.value };
-                    })
+                    }, true)
                   }
                 />
                 <FieldIssues issues={issuesAt(issues, `${path}.anchors.${field}`)} />
@@ -386,8 +392,11 @@ function SignalsEditor({ index, comp }: { index: number; comp: Competency }) {
                       aria-label={`Signal ${signal.id}`}
                       onChange={(e) =>
                         edit((d) => {
-                          const s = d.competencies[index]?.signals[j];
-                          if (s) s.text = e.target.value;
+                          const c = d.competencies[index];
+                          const s = c?.signals[j];
+                          if (!c || !s) return;
+                          s.text = e.target.value;
+                          d.competencies[index] = dropAi(c);
                         })
                       }
                     />

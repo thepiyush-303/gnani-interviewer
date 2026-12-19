@@ -34,6 +34,7 @@
   family: software_engineering
   name: System design
   definition: Designs systems that meet stated requirements, and reasons about scale, failure and trade-offs.
+  skill_tags: ["system design", architect, scalab, distributed, "design services", microservice, "high availability"]
   signals:
     - {id: "SD+1", text: "Clarifies requirements and constraints before designing."}
     - {id: "SD+2", text: "Describes the main components and how data flows between them."}
@@ -59,6 +60,7 @@
   family: software_engineering
   name: Debugging and troubleshooting
   definition: Finds the cause of problems methodically, using evidence rather than guesswork.
+  skill_tags: [debug, "production issue", incident, "on-call", "on call", "root cause", troubleshoot]
   signals:
     - {id: "DB+1", text: "Describes forming a hypothesis and testing it."}
     - {id: "DB+2", text: "Uses evidence such as logs, metrics or reproduction steps."}
@@ -88,6 +90,7 @@
   family: software_engineering
   name: Code quality and testing
   definition: Writes code that others can read, test and change safely.
+  skill_tags: ["code review", testing, "unit test", "clean code", maintainab, "code quality", test]
   signals:
     - {id: "CQ+1", text: "Describes how they test their code and what the tests cover."}
     - {id: "CQ+2", text: "Explains choices made for readability or maintainability."}
@@ -116,6 +119,7 @@
   family: software_engineering
   name: Technical communication
   definition: Explains technical ideas clearly to both technical and non-technical listeners.
+  skill_tags: [documentation, document, "technical writing", explain, "design doc", api]
   signals:
     - {id: "TC+1", text: "Explains a technical idea in plain words without losing accuracy."}
     - {id: "TC+2", text: "Adjusts the level of detail to the listener."}

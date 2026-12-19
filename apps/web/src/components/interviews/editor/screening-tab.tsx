@@ -12,8 +12,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ANSWER_TYPE_LABEL } from "@/lib/labels";
-import { blankScreening, issuesAt, screeningFromLibrary } from "@/lib/plan-draft";
+import { blankScreening, dropAi, issuesAt, screeningFromLibrary } from "@/lib/plan-draft";
 
+import { AiBadge } from "./assistant/ai-badge";
 import { Field, SectionIntro } from "./bits";
 import { useEditor } from "./context";
 import { FieldIssues } from "./field-issues";
@@ -70,10 +71,12 @@ export function ScreeningTab() {
 function ScreeningCard({ index, item }: { index: number; item: ScreeningQuestion }) {
   const { edit, readOnly, issues } = useEditor();
   const path = `screening[${index}]`;
-  const change = (fn: (s: ScreeningQuestion) => void) =>
+  const change = (fn: (s: ScreeningQuestion) => void, reworded = false) =>
     edit((d) => {
       const s = d.screening[index];
-      if (s) fn(s);
+      if (!s) return;
+      fn(s);
+      if (reworded) d.screening[index] = dropAi(s);
     });
   const options = item.options ?? [];
   const flags = new Set(item.flag_if ?? []);
@@ -88,12 +91,18 @@ function ScreeningCard({ index, item }: { index: number; item: ScreeningQuestion
               value={item.text}
               maxLength={300}
               disabled={readOnly}
-              onChange={(e) => change((s) => void (s.text = e.target.value))}
+              onChange={(e) => change((s) => void (s.text = e.target.value), true)}
             />
           </Field>
-          <Badge variant="outline" className="mt-7">
-            {item.library_ref ? "Library" : "Your own"}
-          </Badge>
+          {item.ai ? (
+            <span className="mt-7 flex items-center gap-2">
+              <AiBadge ai={item.ai} readOnly={readOnly} onReviewed={() => change((s) => void (s.ai = s.ai && { ...s.ai, reviewed: true }))} />
+            </span>
+          ) : (
+            <Badge variant="outline" className="mt-7">
+              {item.library_ref ? "Library" : "Your own"}
+            </Badge>
+          )}
           {!readOnly && (
             <Button variant="ghost" size="icon-sm" className="mt-6" aria-label="Remove screening question" onClick={() => edit((d) => void d.screening.splice(index, 1))}>
               <Trash2 />

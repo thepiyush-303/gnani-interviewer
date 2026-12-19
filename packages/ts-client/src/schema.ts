@@ -587,6 +587,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Is AI on, which model, and how much of the daily allowance is left (D21-D23).
+         */
+        get: operations["status_v1_assistant_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/jd-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jd Check
+         * @description Word-list check of a job description (D28). Instant, no AI, no allowance used.
+         */
+        post: operations["jd_check_v1_assistant_jd_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/assistant/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Draft
+         * @description Draft a plan from the saved job description; every part arrives as a change to review.
+         *
+         *     Without AI set up, the draft comes from the library at once ("Made without AI").
+         */
+        post: operations["start_draft_v1_interviews__interview_id__assistant_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Chat
+         * @description Ask for a change in plain words; the answer comes back as changes to review.
+         */
+        post: operations["start_chat_v1_interviews__interview_id__assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/assistant/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description This interview's recent assistant runs, newest first.
+         */
+        get: operations["list_runs_v1_interviews__interview_id__assistant_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/assistant/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run
+         * @description Progress and result; the browser polls this while a run is going.
+         */
+        get: operations["get_run_v1_interviews__interview_id__assistant_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/assistant/runs/{run_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description Accept or reject proposed changes (D26).
+         *
+         *     Accepted changes go through the normal save, so an older ``revision`` gets 409.
+         *     A change whose target someone edited meanwhile is skipped and reported stale.
+         */
+        post: operations["apply_v1_interviews__interview_id__assistant_runs__run_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -652,6 +797,61 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AiJdFinding
+         * @description Wording the AI flagged, found in the job description at ``start``-``end``.
+         */
+        AiJdFinding: {
+            /** Text */
+            text: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Why */
+            why: string;
+            /** Suggestion */
+            suggestion: string;
+        };
+        /**
+         * AiOrigin
+         * @description Which AI run wrote an item (decisions.md Q5 provenance, D27).
+         *
+         *     Items without it came from the library or from a person. ``reviewed`` turns
+         *     true when a recruiter clicks "Mark reviewed"; until then publishing raises a
+         *     warning for the item that needs its own tick (D8).
+         */
+        AiOrigin: {
+            /**
+             * Model
+             * @description Model that wrote it
+             */
+            model: string;
+            /**
+             * Prompt Version
+             * @description e.g. plan-draft@1
+             */
+            prompt_version: string;
+            /**
+             * Run Id
+             * @description The assistant run
+             */
+            run_id?: string | null;
+            /**
+             * Reviewed
+             * @default false
+             */
+            reviewed: boolean;
+        };
+        /** Allowance */
+        Allowance: {
+            /** Used */
+            used: number;
+            /** Limit */
+            limit: number;
+            /** Left */
+            left: number;
+        };
+        /**
          * Anchors
          * @description Behaviourally anchored rating scale, levels 1 to 4 (decisions.md Q4).
          */
@@ -694,6 +894,133 @@ export interface components {
             revision?: number | null;
             /** Version No */
             version_no?: number | null;
+        };
+        /** ApplyOut */
+        ApplyOut: {
+            run: components["schemas"]["AssistantRun"];
+            /** Applied */
+            applied: number;
+            /** Stale */
+            stale: number;
+            /** Rejected */
+            rejected: number;
+            /** Draft Plan */
+            draft_plan: {
+                [key: string]: unknown;
+            };
+            /** Revision */
+            revision: number;
+            report: components["schemas"]["ValidationReport"];
+            /** Has Unpublished Changes */
+            has_unpublished_changes: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ApplyRequest */
+        ApplyRequest: {
+            /** Revision */
+            revision: number;
+            /** Accept */
+            accept?: string[];
+            /** Reject */
+            reject?: string[];
+        };
+        /** AssistantError */
+        AssistantError: {
+            detail: components["schemas"]["AssistantErrorDetail"];
+        };
+        /** AssistantErrorDetail */
+        AssistantErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Revision */
+            revision?: number | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Limit */
+            limit?: number | null;
+        };
+        /** AssistantRun */
+        AssistantRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Interview Id
+             * Format: uuid
+             */
+            interview_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "draft" | "chat";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "ai" | "library_only" | "fake";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "failed" | "refused" | "interrupted";
+            /** Stage */
+            stage: string | null;
+            /** Message */
+            message: string | null;
+            /** Reply */
+            reply: string | null;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Base Revision */
+            base_revision: number | null;
+            /** Changes */
+            changes: components["schemas"]["RunChange"][];
+            /** Notes */
+            notes: string[];
+            /** Jd Findings */
+            jd_findings: components["schemas"]["JdFinding"][];
+            /** Ai Findings */
+            ai_findings: components["schemas"]["AiJdFinding"][];
+            analysis: components["schemas"]["JdAnalysis"] | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            usage: components["schemas"]["RunUsage"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** AssistantStatus */
+        AssistantStatus: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "ai" | "library_only" | "fake";
+            /** Model */
+            model: string | null;
+            /** Reason */
+            reason: string;
+            drafts: components["schemas"]["Allowance"];
+            chat_edits: components["schemas"]["Allowance"];
+            usage_24h: components["schemas"]["UsageOut"];
+            usage_30d: components["schemas"]["UsageOut"];
         };
         /** AuditEntry */
         AuditEntry: {
@@ -739,9 +1066,24 @@ export interface components {
             /** Demo Roles */
             demo_roles: components["schemas"]["MemberRole"][];
         };
+        /**
+         * ChangeOp
+         * @enum {string}
+         */
+        ChangeOp: "add" | "replace" | "remove";
         /** ChangeRoleRequest */
         ChangeRoleRequest: {
             role: components["schemas"]["MemberRole"];
+        };
+        /**
+         * ChangeSection
+         * @enum {string}
+         */
+        ChangeSection: "role" | "competencies" | "questions" | "screening" | "settings";
+        /** ChatRequest */
+        ChatRequest: {
+            /** Message */
+            message: string;
         };
         /** Competency */
         Competency: {
@@ -781,6 +1123,8 @@ export interface components {
              * @default false
              */
             language_skill: boolean;
+            /** @description Set when the AI assistant wrote it */
+            ai?: components["schemas"]["AiOrigin"] | null;
         };
         /** CreateInterviewRequest */
         CreateInterviewRequest: {
@@ -1046,6 +1390,53 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** JdAnalysis */
+        JdAnalysis: {
+            /** Summary */
+            summary: string;
+            /** Responsibilities */
+            responsibilities: string[];
+            /** Must Have Skills */
+            must_have_skills: string[];
+            /** Nice To Have Skills */
+            nice_to_have_skills: string[];
+            /** Level Signals */
+            level_signals: string[];
+        };
+        /** JdCheckOut */
+        JdCheckOut: {
+            /** Findings */
+            findings: components["schemas"]["JdFinding"][];
+        };
+        /** JdCheckRequest */
+        JdCheckRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * JdFinding
+         * @description One place in the job description worth a second look.
+         */
+        JdFinding: {
+            /** Term Id */
+            term_id: string;
+            category: components["schemas"]["JdTermCategory"];
+            /** Text */
+            text: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /** Why */
+            why: string;
+            /** Suggestion */
+            suggestion: string;
+        };
+        /**
+         * JdTermCategory
+         * @enum {string}
+         */
+        JdTermCategory: "age" | "gender" | "language_origin" | "disability_health" | "family_status" | "appearance" | "personality";
         /**
          * LevelBand
          * @description Rubric anchors are written per band, not per level.
@@ -1374,6 +1765,8 @@ export interface components {
             probes?: components["schemas"]["Probe"][];
             /** Expected Signals */
             expected_signals?: string[];
+            /** @description Set when the AI assistant wrote it */
+            ai?: components["schemas"]["AiOrigin"] | null;
         };
         /**
          * QuestionSource
@@ -1477,6 +1870,44 @@ export interface components {
          * @enum {string}
          */
         RoleLevel: "sde1" | "sde2" | "sde3" | "support_l1" | "support_l2" | "fresher";
+        /** RunChange */
+        RunChange: {
+            /** Id */
+            id: string;
+            op: components["schemas"]["ChangeOp"];
+            section: components["schemas"]["ChangeSection"];
+            /** Target Id */
+            target_id?: string | null;
+            /** Before */
+            before?: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after?: {
+                [key: string]: unknown;
+            } | null;
+            /** Summary */
+            summary: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Decision
+             * @default pending
+             * @enum {string}
+             */
+            decision: "pending" | "applied" | "stale" | "rejected";
+        };
+        /** RunUsage */
+        RunUsage: {
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
+        };
         /** SaveDraftOut */
         SaveDraftOut: {
             /** Revision */
@@ -1561,6 +1992,8 @@ export interface components {
              * @description Answers that raise a knock-out flag for human review
              */
             flag_if?: string[];
+            /** @description Set when the AI assistant wrote it */
+            ai?: components["schemas"]["AiOrigin"] | null;
         };
         /**
          * Severity
@@ -1631,6 +2064,19 @@ export interface components {
         UpdateOrgRequest: {
             /** Name */
             name: string;
+        };
+        /** UsageOut */
+        UsageOut: {
+            /** Runs */
+            runs: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cache Read Tokens */
+            cache_read_tokens: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
         };
         /** UserOut */
         UserOut: {
@@ -2891,6 +3337,404 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_v1_assistant_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+        };
+    };
+    jd_check_v1_assistant_jd_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JdCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JdCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_draft_v1_interviews__interview_id__assistant_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+        };
+    };
+    start_chat_v1_interviews__interview_id__assistant_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+        };
+    };
+    list_runs_v1_interviews__interview_id__assistant_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRun"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+        };
+    };
+    get_run_v1_interviews__interview_id__assistant_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRun"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+        };
+    };
+    apply_v1_interviews__interview_id__assistant_runs__run_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantError"];
                 };
             };
         };
