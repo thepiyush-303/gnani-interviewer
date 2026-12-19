@@ -13,7 +13,11 @@ import re
 
 from sqlalchemy import Connection, text
 
-from interviewer_api.models import APPEND_ONLY_TABLES, IMMUTABLE_TABLES
+from interviewer_api.models import (
+    APPEND_ONLY_TABLES,
+    IMMUTABLE_TABLES,
+    SECURITY_DEFINER_FUNCTIONS,
+)
 
 _NAME = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
@@ -84,9 +88,18 @@ def grant_runtime_privileges(conn: Connection, role: str) -> None:
             conn.execute(text(f"REVOKE UPDATE, DELETE, TRUNCATE ON {ident(table)} FROM {r}"))
     if _table_exists(conn, "alembic_version"):
         conn.execute(text(f"REVOKE ALL ON alembic_version FROM {r}"))
+    for signature in SECURITY_DEFINER_FUNCTIONS:
+        # Revoked from PUBLIC in the migration; only the runtime role may call them.
+        if _function_exists(conn, signature):
+            conn.execute(text(f"GRANT EXECUTE ON FUNCTION {signature} TO {r}"))
 
 
 def _table_exists(conn: Connection, table: str) -> bool:
     """False after a downgrade has dropped it (grants run after every migration)."""
     found = conn.execute(text("SELECT to_regclass(:name)"), {"name": f"public.{table}"})
+    return found.scalar() is not None
+
+
+def _function_exists(conn: Connection, signature: str) -> bool:
+    found = conn.execute(text("SELECT to_regprocedure(:sig)"), {"sig": f"public.{signature}"})
     return found.scalar() is not None

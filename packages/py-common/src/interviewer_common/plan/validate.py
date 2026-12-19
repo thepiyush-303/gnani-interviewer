@@ -200,13 +200,15 @@ def _check_competencies(plan: InterviewPlan) -> list[Issue]:
                     "Two or more anchor levels have the same text.",
                 )
             )
-        for level, text in levels.items():
+        # Paths use the field names (``anchors.below_bar``) so the editor can put the
+        # issue next to the right box, the same way shape errors are located.
+        for field, text in comp.anchors.model_dump().items():
             if word_count(text) < MIN_ANCHOR_WORDS:
                 issues.append(
                     _issue(
                         "anchor_too_short",
                         Severity.WARNING,
-                        f"{path}.anchors.level_{level}",
+                        f"{path}.anchors.{field}",
                         "Anchor is too short to describe observable behaviour.",
                     )
                 )
@@ -216,7 +218,7 @@ def _check_competencies(plan: InterviewPlan) -> list[Issue]:
                     _issue(
                         "vague_anchor",
                         Severity.WARNING,
-                        f"{path}.anchors.level_{level}",
+                        f"{path}.anchors.{field}",
                         f"'{vague.group(0)}' is an adjective, not behaviour. "
                         "Describe what the candidate says or does.",
                     )

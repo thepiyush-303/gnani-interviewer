@@ -9,17 +9,20 @@ from __future__ import annotations
 import glob
 import os
 import re
+import secrets
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import httpx
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from pytest_postgresql import factories
 from pytest_postgresql.executors.proc import PostgreSQLExecutor
 
@@ -143,3 +146,124 @@ async def client(settings: ApiSettings) -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
     await app.state.engine.dispose()
+
+
+# ---------------------------------------------------------------- Phase 1a helpers
+
+ORIGIN = "http://localhost:3000"
+
+
+def random_ip() -> str:
+    """Each test client looks like a different browser, so per-IP rate limits don't collide."""
+    return "10.{}.{}.{}".format(*(secrets.randbelow(254) + 1 for _ in range(3)))
+
+
+def unique_email(label: str = "user") -> str:
+    return f"{label}-{uuid.uuid4().hex[:10]}@example.com"
+
+
+ClientFactory = Callable[[], httpx.AsyncClient]
+
+
+async def _client_factory(app: FastAPI) -> AsyncIterator[ClientFactory]:
+    clients: list[httpx.AsyncClient] = []
+
+    def make() -> httpx.AsyncClient:
+        client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"origin": ORIGIN, "x-forwarded-for": random_ip()},
+        )
+        clients.append(client)
+        return client
+
+    yield make
+    for client in clients:
+        await client.aclose()
+
+
+@pytest.fixture
+async def app(settings: ApiSettings) -> AsyncIterator[FastAPI]:
+    application = create_app(settings)
+    yield application
+    await application.state.engine.dispose()
+
+
+@pytest.fixture
+async def make_client(app: FastAPI) -> AsyncIterator[ClientFactory]:
+    """New browser-like clients (own cookie jar, our Origin) for one app."""
+    async for factory in _client_factory(app):
+        yield factory
+
+
+@pytest.fixture
+async def dev_app(settings: ApiSettings) -> AsyncIterator[FastAPI]:
+    application = create_app(settings.model_copy(update={"environment": "dev"}))
+    yield application
+    await application.state.engine.dispose()
+
+
+@pytest.fixture
+async def make_dev_client(dev_app: FastAPI) -> AsyncIterator[ClientFactory]:
+    async for factory in _client_factory(dev_app):
+        yield factory
+
+
+def latest_token(db: Db, email: str, kind: str = "magic_link") -> str:
+    """The token in the newest email of ``kind`` sent to ``email`` (the dev outbox)."""
+    with owner_conn(db) as conn:
+        row = conn.execute(
+            "SELECT body_text FROM email_outbox WHERE to_email = %s AND kind = %s "
+            "ORDER BY created_at DESC LIMIT 1",
+            (email, kind),
+        ).fetchone()
+    assert row is not None, f"no {kind} email for {email}"
+    match = re.search(r"token=([A-Za-z0-9_\-]+)", row[0])
+    assert match is not None
+    return match.group(1)
+
+
+async def sign_in(client: httpx.AsyncClient, db: Db, email: str) -> dict[str, Any]:
+    r = await client.post("/v1/auth/magic-link", json={"email": email})
+    assert r.status_code == 202, r.text
+    r = await client.post("/v1/auth/verify", json={"token": latest_token(db, email)})
+    assert r.status_code == 200, r.text
+    me: dict[str, Any] = r.json()["me"]
+    return me
+
+
+async def sign_up_company(
+    client: httpx.AsyncClient, db: Db, *, email: str | None = None, company: str = "Acme Hiring"
+) -> dict[str, Any]:
+    """Self-serve sign-up: sign in, then create a company (becoming its Admin)."""
+    await sign_in(client, db, email or unique_email("admin"))
+    r = await client.post("/v1/orgs", json={"name": company, "your_name": "Ada Admin"})
+    assert r.status_code == 201, r.text
+    me: dict[str, Any] = r.json()
+    return me
+
+
+async def join_as(
+    admin: httpx.AsyncClient, client: httpx.AsyncClient, db: Db, role: str
+) -> dict[str, Any]:
+    """The admin invites a new person with ``role``; they sign in and accept."""
+    email = unique_email(role)
+    r = await admin.post("/v1/team/invites", json={"email": email, "role": role})
+    assert r.status_code == 201, r.text
+    invite_token = latest_token(db, email, kind="team_invite")
+    await sign_in(client, db, email)
+    r = await client.post("/v1/team/invites/accept", json={"token": invite_token})
+    assert r.status_code == 200, r.text
+    me: dict[str, Any] = r.json()
+    return me
+
+
+async def company_with_roles(make: ClientFactory, db: Db) -> dict[str, httpx.AsyncClient]:
+    """A fresh company with one signed-in client per role."""
+    admin = make()
+    await sign_up_company(admin, db)
+    clients = {"admin": admin}
+    for role in ("recruiter", "hiring_manager", "viewer"):
+        clients[role] = make()
+        await join_as(admin, clients[role], db, role)
+    return clients

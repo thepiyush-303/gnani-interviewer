@@ -28,6 +28,11 @@ def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
         "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'system', 'seeded')",
         (org,),
     )
+    conn.execute(
+        "INSERT INTO team_invites (org_id, email, role, token_hash, expires_at) "
+        "VALUES (%s, %s, 'viewer', %s, now() + interval '1 day')",
+        (org, f"invitee-{org.hex[:8]}@example.com", uuid.uuid4().bytes),
+    )
     return org
 
 
@@ -42,6 +47,7 @@ TENANT_SELECTS = {
     "interviews": "SELECT org_id FROM interviews WHERE org_id = ANY(%s)",
     "candidates": "SELECT org_id FROM candidates WHERE org_id = ANY(%s)",
     "audit_logs": "SELECT org_id FROM audit_logs WHERE org_id = ANY(%s)",
+    "team_invites": "SELECT org_id FROM team_invites WHERE org_id = ANY(%s)",
 }
 
 
@@ -211,3 +217,53 @@ def test_inserts_still_work(db: Db, orgs: tuple[uuid.UUID, uuid.UUID]) -> None:
         )
         count = conn.execute("SELECT count(*) FROM audit_logs WHERE org_id = %s", (a,)).fetchone()
         assert count is not None and count[0] == 2
+
+
+# --- cross-org lookup functions (migration 0002) ------------------------------------
+
+
+def test_lookup_functions_cross_orgs_only_for_the_runtime_role(
+    db: Db, orgs: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    a, b = orgs
+    user = uuid.uuid4()
+    with owner_conn(db) as conn:
+        conn.execute(
+            "INSERT INTO users (id, email) VALUES (%s, %s)", (user, f"{user.hex}@example.com")
+        )
+        for org in (a, b):
+            conn.execute(
+                "INSERT INTO memberships (org_id, user_id, role) VALUES (%s, %s, 'viewer')",
+                (org, user),
+            )
+        token_hash = conn.execute(
+            "SELECT token_hash FROM team_invites WHERE org_id = %s", (b,)
+        ).fetchone()
+        assert token_hash is not None
+    # Scoped to org A, plain queries see only A ...
+    with app_tx(db, a) as conn:
+        plain = conn.execute("SELECT org_id FROM memberships WHERE user_id = %s", (user,))
+        assert {r[0] for r in plain} == {a}
+        # ... while the lookup lists every company the person belongs to,
+        found = conn.execute("SELECT org_id FROM app_user_memberships(%s)", (user,))
+        assert {r[0] for r in found} == {a, b}
+        # and finds an invite by its token alone.
+        invite = conn.execute(
+            "SELECT org_id FROM app_find_team_invite(%s)", (token_hash[0],)
+        ).fetchone()
+        assert invite is not None and invite[0] == b
+
+
+def test_lookup_functions_are_not_public(db: Db) -> None:
+    with owner_conn(db) as conn:
+        rows = conn.execute(
+            "SELECT p.proname, p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE'), "
+            "p.proconfig FROM pg_proc p WHERE p.proname IN "
+            "('app_user_memberships', 'app_find_team_invite') ORDER BY p.proname"
+        ).fetchall()
+    assert [(name, definer, public) for name, definer, public, _ in rows] == [
+        ("app_find_team_invite", True, False),
+        ("app_user_memberships", True, False),
+    ]
+    # A fixed search_path stops a caller from swapping in look-alike tables.
+    assert all(cfg == ["search_path=pg_catalog, public"] for *_, cfg in rows)
