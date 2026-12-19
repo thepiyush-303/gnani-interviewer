@@ -4,6 +4,7 @@
   family: customer_support
   name: Troubleshooting method
   definition: Diagnoses a customer's problem step by step using questions, checks and available information.
+  skill_tags: [troubleshoot, diagnos, resolve, "technical issue", "first contact"]
   signals:
     - {id: "TS+1", text: "Asks the customer targeted questions to understand the problem."}
     - {id: "TS+2", text: "Checks the simplest likely causes first."}
@@ -28,6 +29,7 @@
   family: customer_support
   name: De-escalation approach
   definition: Handles an upset customer by acknowledging the problem, staying factual and moving toward a solution. Judged on what the candidate would say and do, never on the sound of their voice.
+  skill_tags: [escalat, "de-escalat", frustrat, complain, irate, "difficult customer"]
   signals:
     - {id: "DE+1", text: "Acknowledges the customer's problem before explaining."}
     - {id: "DE+2", text: "Takes responsibility for next steps instead of blaming policy or others."}
@@ -52,6 +54,7 @@
   family: customer_support
   name: Process adherence
   definition: Follows required processes and policies accurately, and knows when and how to raise an exception.
+  skill_tags: [process, sop, compliance, policy, policies, kyc, checklist, verification]
   signals:
     - {id: "PA+1", text: "Describes following a defined process step by step."}
     - {id: "PA+2", text: "Explains why a process step exists."}
@@ -75,6 +78,7 @@
   family: customer_support
   name: Explanation clarity
   definition: Explains steps, policies or technical details so a customer can understand and act on them.
+  skill_tags: [explain, "guide customers", "walk customers", "step by step", "step-by-step", clear]
   signals:
     - {id: "EC+1", text: "Breaks instructions into clear steps."}
     - {id: "EC+2", text: "Avoids internal jargon or explains it."}
@@ -98,6 +102,7 @@
   family: customer_support
   name: Resolution ownership
   definition: Takes responsibility for a customer's issue until it is resolved, including follow-up.
+  skill_tags: ["follow up", "follow-up", "follow through", resolution, case, ticket]
   signals:
     - {id: "RO+1", text: "Keeps ownership of the case instead of passing it on."}
     - {id: "RO+2", text: "Follows up with the customer or with other teams proactively."}

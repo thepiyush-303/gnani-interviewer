@@ -24,6 +24,7 @@
   family: campus_fresher
   name: Project depth
   definition: Describes a project they worked on, including their own contribution, the decisions they made and what they learned.
+  skill_tags: [project, internship, intern, capstone, hackathon]
   signals:
     - {id: "PD+1", text: "Clearly separates their own contribution from the team's."}
     - {id: "PD+2", text: "Explains a design or technical decision they made and why."}

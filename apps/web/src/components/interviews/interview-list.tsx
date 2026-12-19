@@ -25,7 +25,7 @@ export function InterviewList() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Interviews</h1>
+        <h1 className="text-title">Interviews</h1>
         {can("interviews.write") && (
           <LinkButton href="/app/interviews/new" className="ml-auto">
             New interview
@@ -69,7 +69,7 @@ export function InterviewList() {
                 <TableCell className="text-sm">
                   {item.current_version_no ? `v${item.current_version_no}` : "—"}
                   {item.has_unpublished_changes && item.current_version_no && item.status !== "closed" && (
-                    <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">unpublished edits</span>
+                    <span className="ml-2 text-xs text-warning">unpublished edits</span>
                   )}
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">{formatDate(item.updated_at)}</TableCell>

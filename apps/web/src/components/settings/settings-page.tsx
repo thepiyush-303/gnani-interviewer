@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+
+import type { AssistantStatus } from "@interviewer/ts-client";
 
 import { useMe } from "@/components/app/me-context";
 import { Button } from "@/components/ui/button";
@@ -31,7 +33,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-title">Settings</h1>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">You</CardTitle>
@@ -52,7 +54,76 @@ export function SettingsPage() {
         </CardContent>
       </Card>
       <CompanyCard key={me.active_org?.id} />
+      <AiCard key={`ai-${me.active_org?.id}`} />
     </div>
+  );
+}
+
+const MODE_TEXT: Record<AssistantStatus["mode"], string> = {
+  ai: "On",
+  fake: "Test mode (sample replies, no AI)",
+  library_only: "Not set up: drafts come from the starter library",
+};
+
+function tokens(n: number): string {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n);
+}
+
+/** The AI assistant: on or off, today's allowance and token use (decisions.md D21-D23). */
+function AiCard() {
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    call(api.GET("/v1/assistant/status")).then(setStatus, (e) => setError(errorMessage(e)));
+  }, []);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">AI assistant</CardTitle>
+        <CardDescription>Drafts interview plans from job descriptions and makes changes you ask for.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {error && <p className="text-destructive">{error}</p>}
+        {status && (
+          <>
+            <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-1.5">
+              <dt className="text-muted-foreground">Status</dt>
+              <dd>{MODE_TEXT[status.mode]}</dd>
+              {status.model && (
+                <>
+                  <dt className="text-muted-foreground">Model</dt>
+                  <dd>
+                    <code className="text-micro">{status.model}</code>
+                  </dd>
+                </>
+              )}
+              <dt className="text-muted-foreground">Drafts, last 24 hours</dt>
+              <dd>
+                {status.drafts.used} of {status.drafts.limit}
+              </dd>
+              <dt className="text-muted-foreground">Chat edits, last 24 hours</dt>
+              <dd>
+                {status.chat_edits.used} of {status.chat_edits.limit}
+              </dd>
+              <dt className="text-muted-foreground">Tokens, last 24 hours</dt>
+              <dd>
+                {tokens(status.usage_24h.input_tokens)} in · {tokens(status.usage_24h.output_tokens)} out ·{" "}
+                {tokens(status.usage_24h.cache_read_tokens)} from cache
+              </dd>
+              <dt className="text-muted-foreground">Tokens, last 30 days</dt>
+              <dd>
+                {tokens(status.usage_30d.input_tokens)} in · {tokens(status.usage_30d.output_tokens)} out ·{" "}
+                {status.usage_30d.runs} AI requests
+              </dd>
+            </dl>
+            <p className="text-xs text-muted-foreground">{status.reason}</p>
+            <p className="text-xs text-muted-foreground">
+              The limits are per company and roll over continuously. Drafts made without AI don&apos;t count.
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

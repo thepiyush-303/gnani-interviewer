@@ -1,0 +1,107 @@
+# Wording in job descriptions that can put off or exclude qualified people
+# (decisions.md Q5 "JD analysis", D28). Findings are warnings: the recruiter decides.
+#
+# Each phrase matches as whole words, case-insensitive; spaces also match hyphens,
+# and a trailing "s" is allowed ("digital natives"). So "young" does not match
+# "younger customers".
+#
+# status: draft. Like the library, this list has not been reviewed by an
+# I/O psychologist or counsel yet. Categories:
+#   age, gender, language_origin, disability_health, family_status, appearance,
+#   personality
+
+- id: young
+  category: age
+  phrases: [young, youthful, young and dynamic, young and energetic]
+  why: Describes age, not ability. It can discourage older applicants and is age discrimination in many places.
+  suggestion: Describe the work instead, for example "comfortable with a fast-moving team".
+
+- id: digital_native
+  category: age
+  phrases: [digital native]
+  why: Usually read as "young". Being comfortable with tools can be learned at any age.
+  suggestion: Name the tools or skills needed, for example "comfortable with web and mobile apps".
+
+- id: age_limit
+  category: age
+  phrases: [age limit, maximum age, max age, age below, below the age of, under 30, under 35, under 40, age between]
+  why: An age range excludes people for their age rather than their skills.
+  suggestion: Remove the age range and list the experience or skills the job needs.
+
+- id: fresh_blood
+  category: age
+  phrases: [fresh blood, new blood]
+  why: Implies younger people are wanted.
+  suggestion: Say what the team needs, for example "new ideas and approaches".
+
+- id: overqualified
+  category: age
+  phrases: [overqualified]
+  why: Often used to screen out experienced (older) applicants.
+  suggestion: State the level of the role and let applicants decide.
+
+- id: gendered_pronoun
+  category: gender
+  phrases: [he will, he should, he must, she will, she should, she must, he or she, his or her, his/her, he/she]
+  why: Gendered pronouns suggest who is expected to apply.
+  suggestion: Use "you" or "they", for example "you will".
+
+- id: gendered_job_title
+  category: gender
+  phrases: [salesman, salesmen, chairman, foreman, manpower, workmen, sales girl, office boy]
+  why: A gendered job title suggests the job is for one gender.
+  suggestion: Use a neutral title, for example "salesperson", "chair", "workforce", "office assistant".
+
+- id: gender_requirement
+  category: gender
+  phrases: [male candidates only, female candidates only, only male, only female, girls only, boys only]
+  why: Hiring by gender is unlawful for most jobs.
+  suggestion: Remove it. If a role truly needs it (rare, legal reasons), check with counsel first.
+
+- id: aggressive_coded
+  category: gender
+  phrases: [rockstar, ninja, guru, aggressive, dominant, dominate, killer instinct]
+  why: Research links these words with fewer women applying; they also describe style, not results.
+  suggestion: Describe the result you want, for example "sets ambitious targets and meets them".
+
+- id: native_speaker
+  category: language_origin
+  phrases: [native english speaker, native speaker, native english, mother tongue, first language]
+  why: Ties the job to where someone grew up, not how well they communicate.
+  suggestion: Describe the level needed, for example "can explain steps clearly to customers in English".
+
+- id: accent
+  category: language_origin
+  phrases: [neutral accent, no accent, without accent, good accent, accent free]
+  why: Accent is not ability. Our interviews never score accent; if spoken language matters, name the actual skill.
+  suggestion: Say what customers need, for example "speaks clearly enough for customers to follow on calls".
+
+- id: local_only
+  category: language_origin
+  phrases: [locals only, local candidates only, natives only]
+  why: Can exclude people by origin. Location or work authorisation needs can be stated directly.
+  suggestion: State the real requirement, for example "must work from our Pune office" or "must be authorised to work in India".
+
+- id: health
+  category: disability_health
+  phrases: [able-bodied, physically fit, perfect health, good health, no medical history, no disability, no disabilities]
+  why: Can exclude disabled people. Health questions belong after an offer, and only when the job needs them.
+  suggestion: Describe the essential task, for example "able to lift 10 kg with or without reasonable adjustments".
+
+- id: family_status
+  category: family_status
+  phrases: [unmarried, married candidates, single candidates, no kids, no children, without children, no family commitments]
+  why: Marital and family status are not job-related, and asking about them is unlawful in many places.
+  suggestion: Remove it. If the job needs travel or shifts, say that instead.
+
+- id: appearance
+  category: appearance
+  phrases: [good looking, good looks, fair complexion, fair skin, pleasing personality, pleasant personality, smart appearance]
+  why: Appearance and "personality" are not job skills and invite bias.
+  suggestion: Describe the behaviour needed, for example "polite and patient with customers".
+
+- id: culture_fit
+  category: personality
+  phrases: [culture fit, cultural fit, fits our culture, fit our culture, like-minded]
+  why: '"Fit" is vague and often means "similar to us", which copies existing bias.'
+  suggestion: Name the working behaviours you need, for example "shares work in progress early and asks for feedback".

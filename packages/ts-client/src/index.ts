@@ -64,6 +64,29 @@ export type VersionSummary = Schemas["VersionSummary"];
 export type VersionDetail = Schemas["VersionDetail"];
 export type ApiErrorDetail = Schemas["ApiErrorDetail"];
 
+// AI assistant (decisions.md Q16)
+export type AiOrigin = Schemas["AiOrigin"];
+export type AssistantStatus = Schemas["AssistantStatus"];
+export type AssistantRun = Schemas["AssistantRun"];
+export type RunChange = Schemas["RunChange"];
+export type JdFinding = Schemas["JdFinding"];
+export type JdTermCategory = Schemas["JdTermCategory"];
+export type AiJdFinding = Schemas["AiJdFinding"];
+export type JdAnalysis = Schemas["JdAnalysis"];
+export type ApplyOut = Schemas["ApplyOut"];
+
+// Candidates (decisions.md Q18)
+export type LinkRules = Schemas["LinkRules"];
+export type CandidatesList = Schemas["CandidatesOut"];
+export type CandidateRow = Schemas["CandidateOut"];
+export type CandidateStatus = Schemas["CandidateOut"]["status"];
+export type CandidateRequestRow = Schemas["RequestOut"];
+export type AccommodationOption = NonNullable<Schemas["RequestOut"]["options"]>[number];
+export type CandidateView = Schemas["CandidateView"];
+export type CandidatePrefs = Schemas["CandidatePrefs"];
+export type CandidateNotice = Schemas["NoticeOut"];
+export type PublicInterview = Schemas["PublicInterviewOut"];
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

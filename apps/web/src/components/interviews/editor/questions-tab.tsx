@@ -25,6 +25,7 @@ import {
   uniqueId,
 } from "@/lib/plan-draft";
 
+import { AiBadge } from "./assistant/ai-badge";
 import { Field, SectionIntro } from "./bits";
 import { useBand, useEditor } from "./context";
 import { FieldIssues, IssueCounts } from "./field-issues";
@@ -165,31 +166,40 @@ function QuestionCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-        <span className="w-6 text-sm text-muted-foreground">{index + 1}.</span>
-        <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
-          <span className="truncate font-medium">{question.text || "Untitled question"}</span>
-        </button>
-        <Badge variant="outline">{provenance}</Badge>
-        {!question.must_cover && <Badge variant="secondary">If time allows</Badge>}
-        <span className="text-sm text-muted-foreground">
-          {formatSeconds(question.time_alloc_s)} · {question.competency_ids.map(competencyName).join(", ") || "no competency"}
-        </span>
-        {own.length > 0 && <IssueCounts issues={own} />}
-        {!readOnly && (
-          <span className="flex">
-            <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={index === 0} onClick={() => onMove(index - 1)}>
-              <ArrowUp />
-            </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Move down" disabled={index === draft.questions.length - 1} onClick={() => onMove(index + 1)}>
-              <ArrowDown />
-            </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Remove question" onClick={onRemove}>
-              <Trash2 />
-            </Button>
+      <CardHeader className="flex flex-col gap-2">
+        {/* Row 1 never wraps, so the move and remove buttons stay put however many badges row 2 has. */}
+        <div className="flex w-full items-center gap-2">
+          <span className="w-6 shrink-0 text-sm text-muted-foreground">{index + 1}.</span>
+          <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
+            <span className="truncate font-medium">{question.text || "Untitled question"}</span>
+          </button>
+          {!readOnly && (
+            <span className="flex shrink-0">
+              <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={index === 0} onClick={() => onMove(index - 1)}>
+                <ArrowUp />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Move down" disabled={index === draft.questions.length - 1} onClick={() => onMove(index + 1)}>
+                <ArrowDown />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Remove question" onClick={onRemove}>
+                <Trash2 />
+              </Button>
+            </span>
+          )}
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-2 pl-8">
+          {question.ai ? (
+            <AiBadge ai={question.ai} readOnly={readOnly} onReviewed={() => change((q) => void (q.ai = q.ai && { ...q.ai, reviewed: true }))} />
+          ) : (
+            <Badge variant="outline">{provenance}</Badge>
+          )}
+          {!question.must_cover && <Badge variant="secondary">If time allows</Badge>}
+          <span className="text-sm text-muted-foreground">
+            {formatSeconds(question.time_alloc_s)} · {question.competency_ids.map(competencyName).join(", ") || "no competency"}
           </span>
-        )}
+          {own.length > 0 && <IssueCounts issues={own} />}
+        </div>
       </CardHeader>
       {open && (
         <CardContent className="flex flex-col gap-4">

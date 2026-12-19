@@ -7,6 +7,7 @@
   family: core
   name: Problem solving
   definition: Breaks an ambiguous problem into parts, reasons through options, makes a choice and explains why.
+  skill_tags: ["problem solving", "problem-solving", analytical, ambiguous, ambiguity, "root cause"]
   signals:
     - {id: "PS+1", text: "States assumptions or clarifies the problem before solving it."}
     - {id: "PS+2", text: "Considers at least two options and compares them."}
@@ -36,6 +37,7 @@
   family: core
   name: Ownership
   definition: Takes responsibility for outcomes beyond the assigned task, drives problems to resolution, owns mistakes and follows through.
+  skill_tags: [ownership, own, "end to end", "end-to-end", accountab, "on-call", "on call"]
   signals:
     - {id: "OW+1", text: "Describes a specific situation with their own first-person actions."}
     - {id: "OW+2", text: "Took initiative beyond their assigned scope."}
@@ -66,6 +68,7 @@
   family: core
   name: Collaboration
   definition: Works with others, including through disagreement, to reach a shared outcome.
+  skill_tags: [collaborat, "cross-functional", "cross functional", teamwork, "work closely", stakeholder]
   signals:
     - {id: "CO+1", text: "Describes a specific disagreement or dependency and how it was handled."}
     - {id: "CO+2", text: "Adapted their approach to the other person's needs or constraints."}
@@ -95,6 +98,7 @@
   family: core
   name: Learning agility
   definition: Learns new things quickly and applies the lessons, including lessons from failure.
+  skill_tags: [learn, "new technolog", "fast-paced", "fast paced", adapt]
   signals:
     - {id: "LA+1", text: "Names a specific thing they learned and how they learned it."}
     - {id: "LA+2", text: "Applied the new knowledge to real work and describes the result."}
@@ -123,6 +127,7 @@
   family: core
   name: Communication (content)
   definition: Answers are clear, structured and relevant in content. Judged only on what is said, never on how the candidate sounds.
+  skill_tags: [communicat, present, "written and verbal", articulate]
   signals:
     - {id: "CM+1", text: "Answers the question that was asked."}
     - {id: "CM+2", text: "Structures the answer, for example situation, action and result."}
@@ -152,6 +157,7 @@
   family: core
   name: Customer focus
   definition: Grounds decisions in the needs of customers or users.
+  skill_tags: [customer, "user experience", "end user", "end-user", client]
   signals:
     - {id: "CF+1", text: "Names who the user or customer was and what they needed."}
     - {id: "CF+2", text: "Used feedback or data from users to shape a decision."}

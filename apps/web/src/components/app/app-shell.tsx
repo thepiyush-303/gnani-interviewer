@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ThemeToggle } from "@/components/theme/theme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,12 +62,13 @@ function Frame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-6 py-3">
-          <Link href="/app" className="font-semibold tracking-tight">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-[1200px] items-center gap-4 px-6 py-3">
+          <Link href="/app" className="text-[15px] font-semibold tracking-[-0.3px]">
             Interviewer
           </Link>
-          <nav className="flex items-center gap-1">
+          {/* Floating pill nav (DESIGN.md): links are grey at rest, full colour when active. */}
+          <nav className="mx-auto flex items-center gap-0.5 rounded-full border border-border bg-surface px-1.5 py-1">
             {nav.map((item) => {
               const active =
                 item.href === "/app" ? pathname === "/app" || pathname.startsWith("/app/interviews") : pathname.startsWith(item.href);
@@ -74,14 +76,15 @@ function Frame({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-md px-3 py-1.5 text-sm ${active ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full px-3 py-1 text-[13px] transition-colors ${active ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {item.label}
                 </Link>
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {me.is_demo && <Badge variant="secondary">Demo session</Badge>}
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
@@ -120,11 +123,12 @@ function Frame({ children }: { children: ReactNode }) {
                 <DropdownMenuItem onClick={signOut}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <ThemeToggle />
           </div>
         </div>
       </header>
       {/* Pages start fresh when the person switches company. */}
-      <main key={me.active_org?.id} className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+      <main key={me.active_org?.id} className="mx-auto w-full max-w-[1200px] flex-1 px-6 py-10">
         {children}
       </main>
     </div>

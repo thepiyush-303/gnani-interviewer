@@ -16,13 +16,34 @@ def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
         "INSERT INTO organizations (id, name, slug) VALUES (%s, %s, %s)",
         (org, f"Org {label}", f"{label}-{org.hex[:8]}"),
     )
-    conn.execute(
-        "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, %s, %s, %s)",
+    interview = conn.execute(
+        "INSERT INTO interviews (org_id, title, role_family, level) VALUES (%s, %s, %s, %s) "
+        "RETURNING id",
         (org, f"Role at {label}", "software_engineering", "sde2"),
+    ).fetchone()
+    assert interview is not None
+    conn.execute(
+        "INSERT INTO ai_runs (org_id, interview_id, kind, mode) VALUES (%s, %s, 'draft', 'fake')",
+        (org, interview[0]),
+    )
+    candidate = conn.execute(
+        "INSERT INTO candidates (org_id, email_enc, email_bidx) VALUES (%s, %s, %s) RETURNING id",
+        (org, b"\x01enc", uuid.uuid4().bytes),
+    ).fetchone()
+    assert candidate is not None
+    invite = conn.execute(
+        "INSERT INTO candidate_invites (org_id, interview_id, candidate_id, source, token_hash, "
+        "token_enc, expires_at, max_attempts, resume_hours) "
+        "VALUES (%s, %s, %s, 'recruiter', %s, %s, now() + interval '1 day', 1, 24) RETURNING id",
+        (org, interview[0], candidate[0], uuid.uuid4().bytes, b"\x01enc"),
+    ).fetchone()
+    assert invite is not None
+    conn.execute(
+        "INSERT INTO candidate_requests (org_id, invite_id, kind) VALUES (%s, %s, 'other_format')",
+        (org, invite[0]),
     )
     conn.execute(
-        "INSERT INTO candidates (org_id, email_enc, email_bidx) VALUES (%s, %s, %s)",
-        (org, b"\x01enc", uuid.uuid4().bytes),
+        "UPDATE interviews SET public_slug = %s WHERE id = %s", (f"slug-{org.hex}", interview[0])
     )
     conn.execute(
         "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'system', 'seeded')",
@@ -48,6 +69,9 @@ TENANT_SELECTS = {
     "candidates": "SELECT org_id FROM candidates WHERE org_id = ANY(%s)",
     "audit_logs": "SELECT org_id FROM audit_logs WHERE org_id = ANY(%s)",
     "team_invites": "SELECT org_id FROM team_invites WHERE org_id = ANY(%s)",
+    "ai_runs": "SELECT org_id FROM ai_runs WHERE org_id = ANY(%s)",
+    "candidate_invites": "SELECT org_id FROM candidate_invites WHERE org_id = ANY(%s)",
+    "candidate_requests": "SELECT org_id FROM candidate_requests WHERE org_id = ANY(%s)",
 }
 
 
@@ -252,6 +276,16 @@ def test_lookup_functions_cross_orgs_only_for_the_runtime_role(
             "SELECT org_id FROM app_find_team_invite(%s)", (token_hash[0],)
         ).fetchone()
         assert invite is not None and invite[0] == b
+        # Candidate links and public links are found the same way (migration 0004).
+        link = conn.execute(
+            "SELECT org_id FROM app_find_candidate_invite("
+            "(SELECT token_hash FROM candidate_invites LIMIT 0))"
+        ).fetchone()
+        assert link is None  # sanity: an unknown token finds nothing
+        found = conn.execute(
+            "SELECT org_id FROM app_find_public_interview(%s)", (f"slug-{b.hex}",)
+        ).fetchone()
+        assert found is not None and found[0] == b
 
 
 def test_lookup_functions_are_not_public(db: Db) -> None:
@@ -259,9 +293,12 @@ def test_lookup_functions_are_not_public(db: Db) -> None:
         rows = conn.execute(
             "SELECT p.proname, p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE'), "
             "p.proconfig FROM pg_proc p WHERE p.proname IN "
-            "('app_user_memberships', 'app_find_team_invite') ORDER BY p.proname"
+            "('app_user_memberships', 'app_find_team_invite', 'app_find_candidate_invite', "
+            "'app_find_public_interview') ORDER BY p.proname"
         ).fetchall()
     assert [(name, definer, public) for name, definer, public, _ in rows] == [
+        ("app_find_candidate_invite", True, False),
+        ("app_find_public_interview", True, False),
         ("app_find_team_invite", True, False),
         ("app_user_memberships", True, False),
     ]

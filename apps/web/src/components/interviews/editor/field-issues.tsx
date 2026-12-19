@@ -10,7 +10,7 @@ export function FieldIssues({ issues, className }: { issues: Issue[]; className?
       {issues.map((issue, i) => (
         <li
           key={`${issue.code}-${i}`}
-          className={issue.severity === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400"}
+          className={issue.severity === "error" ? "text-destructive" : "text-warning"}
         >
           {issue.severity === "error" ? "Error: " : "Warning: "}
           {issue.message}
@@ -29,7 +29,7 @@ export function IssueCounts({ issues }: { issues: Issue[] }) {
         {errors} {errors === 1 ? "error" : "errors"}
       </span>
       {" · "}
-      <span className={warnings ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
+      <span className={warnings ? "font-medium text-warning" : "text-muted-foreground"}>
         {warnings} {warnings === 1 ? "warning" : "warnings"}
       </span>
     </span>

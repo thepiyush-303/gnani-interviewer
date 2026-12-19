@@ -104,6 +104,19 @@ export function useAutosave(
   /** The revision the next save or publish must send. */
   const currentRevision = useCallback(() => revision.current, []);
 
+  /**
+   * Another request saved the draft (the assistant applying accepted changes): continue
+   * from its revision. Call only after `flush()` succeeded, with editing paused meanwhile,
+   * so no older edit is waiting to be sent.
+   */
+  const setRevision = useCallback(
+    (next: number) => {
+      revision.current = next;
+      if (!pending.current && statusRef.current !== "conflict") setStatus("saved");
+    },
+    [setStatus],
+  );
+
   // Warn before leaving with unsaved edits.
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) {
@@ -116,5 +129,5 @@ export function useAutosave(
     };
   }, []);
 
-  return { status, error, schedule, flush, retry: run, currentRevision };
+  return { status, error, schedule, flush, retry: run, currentRevision, setRevision };
 }

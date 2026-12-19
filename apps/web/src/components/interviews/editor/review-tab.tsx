@@ -21,6 +21,7 @@ const TAB_LABEL: Record<TabId, string> = {
   screening: "Screening",
   settings: "Settings",
   review: "Overall",
+  candidates: "Candidates",
 };
 
 export function tabForPath(path: string): TabId {
@@ -73,7 +74,7 @@ export function ReviewTab({ interviewId, versions }: { interviewId?: string; ver
           <ul className="flex flex-col gap-1.5">
             {[...errors, ...warnings].map((issue: Issue, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-2 text-sm">
-                <span className={cn("w-16 shrink-0 text-xs font-medium uppercase", issue.severity === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>
+                <span className={cn("w-16 shrink-0 text-xs font-medium uppercase", issue.severity === "error" ? "text-destructive" : "text-warning")}>
                   {issue.severity}
                 </span>
                 <span className="flex-1">

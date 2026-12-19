@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -39,6 +39,38 @@ class ApiSettings(BaseSettings):
     # Only these peers may tell us the client's IP via X-Forwarded-For (the
     # Next.js server proxies every browser request to the API).
     trusted_proxy_ips: list[str] = ["127.0.0.1", "::1"]
+
+    # --- AI assistant (decisions.md Q16)
+    # auto: use Claude when a key or an `ant auth login` sign-in is found, otherwise
+    #       library-only drafts (D21). off: never call Claude.
+    # fake: sample AI replies, so the whole flow can be tried without a key;
+    #       refused unless ENVIRONMENT is dev or test.
+    ai_mode: Literal["auto", "off", "fake"] = "auto"
+    # Optional. Without it the SDK looks for ANTHROPIC_API_KEY in the process
+    # environment, then the `ant auth login` profile. Production: a key from a
+    # secret store.
+    anthropic_api_key: SecretStr | None = None
+    ai_model: str = "claude-opus-5-5"
+    # Per company, rolling 24 hours (D23). Library-only drafts don't count.
+    ai_daily_drafts: int = 20
+    ai_daily_chat_edits: int = 200
+
+    # --- Candidate entry (decisions.md Q18)
+    # Cloudflare Turnstile secret for the public link's sign-up form (D39). Without it
+    # the check is skipped, which is allowed only in development and tests.
+    turnstile_secret_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _fake_ai_only_in_development(self) -> ApiSettings:
+        if self.ai_mode == "fake" and self.environment == "prod":
+            raise ValueError("AI_MODE=fake (sample replies) is not allowed when ENVIRONMENT=prod")
+        return self
+
+    @model_validator(mode="after")
+    def _turnstile_in_production(self) -> ApiSettings:
+        if self.environment == "prod" and self.turnstile_secret_key is None:
+            raise ValueError("TURNSTILE_SECRET_KEY is required when ENVIRONMENT=prod (D39)")
+        return self
 
     @property
     def demo_enabled(self) -> bool:

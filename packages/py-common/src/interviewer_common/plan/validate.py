@@ -14,7 +14,12 @@ from collections.abc import Iterable
 from interviewer_common.consent.profiles import PROFILES
 from interviewer_common.plan.issues import Issue, Severity, ValidationReport
 from interviewer_common.plan.lint import lint_text, word_count
-from interviewer_common.plan.models import FAMILY_LEVELS, InterviewPlan
+from interviewer_common.plan.models import (
+    FAMILY_LEVELS,
+    AiOrigin,
+    InterviewPlan,
+    InterviewSettings,
+)
 
 INTRO_S = 120
 WARMUP_S = 60
@@ -47,7 +52,11 @@ _VAGUE_ANCHOR = re.compile(
 
 
 def overhead_seconds(plan: InterviewPlan) -> int:
-    s = plan.settings
+    return settings_overhead_seconds(plan.settings)
+
+
+def settings_overhead_seconds(s: InterviewSettings) -> int:
+    """Fixed segments: intro, close, and warm-up and candidate questions when enabled."""
     return (
         INTRO_S
         + CLOSE_S
@@ -74,6 +83,7 @@ def validate_plan(plan: InterviewPlan) -> list[Issue]:
     issues += _check_time(plan)
     issues += _check_resume_slots(plan)
     issues += _check_text(plan)
+    issues += _check_ai_review(plan)
     if plan.consent_profile not in PROFILES:
         issues.append(
             _issue(
@@ -437,3 +447,22 @@ def _check_text(plan: InterviewPlan) -> list[Issue]:
     for i, s in enumerate(plan.screening):
         issues += lint_text(s.text, f"screening[{i}].text")
     return issues
+
+
+def _check_ai_review(plan: InterviewPlan) -> list[Issue]:
+    """One warning per AI-written item nobody has marked reviewed yet (D27)."""
+    items: list[tuple[str, int, AiOrigin | None]] = [
+        *(("competencies", i, c.ai) for i, c in enumerate(plan.competencies)),
+        *(("questions", i, q.ai) for i, q in enumerate(plan.questions)),
+        *(("screening", i, s.ai) for i, s in enumerate(plan.screening)),
+    ]
+    return [
+        _issue(
+            "ai_item_unreviewed",
+            Severity.WARNING,
+            f"{section}[{i}]",
+            "Written by the AI assistant and not reviewed yet. Read it, then mark it reviewed.",
+        )
+        for section, i, ai in items
+        if ai is not None and not ai.reviewed
+    ]

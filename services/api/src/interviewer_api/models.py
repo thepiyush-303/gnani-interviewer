@@ -13,6 +13,7 @@ from typing import Any, ClassVar
 from sqlalchemy import (
     TIMESTAMP,
     BigInteger,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Identity,
@@ -40,6 +41,7 @@ MEMBERSHIP_ROLES = ("admin", "recruiter", "hiring_manager", "viewer")
 INTERVIEW_STATUSES = ("draft", "published", "closed")
 CONSENT_KINDS = ("grant", "withdraw")
 ACTOR_TYPES = ("user", "candidate", "system")
+LEGAL_REVIEW_STATES = ("draft", "reviewed")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -149,6 +151,12 @@ class Interview(Base):
     """Fingerprint of the draft when it is a valid plan; compared with the current version."""
     updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     closed_at: Mapped[dt.datetime | None]
+    # Phase 2 (decisions.md Q18)
+    link_rules: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    """Expiry, attempts and return window for new candidate links (D41); {} = defaults."""
+    public_slug: Mapped[str | None] = mapped_column(Text, unique=True)
+    """The public link's random id (D37). Public by design, so stored as is."""
+    public_link_open: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class InterviewVersion(Base):
@@ -194,6 +202,7 @@ class NoticeVersion(Base):
         UniqueConstraint(
             "org_id", "consent_profile", "locale", "version", postgresql_nulls_not_distinct=True
         ),
+        CheckConstraint(_in("legal_review", LEGAL_REVIEW_STATES), name="legal_review"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -205,6 +214,8 @@ class NoticeVersion(Base):
     sha256: Mapped[str] = mapped_column(Text)
     items: Mapped[list[Any]]
     created_at: Mapped[dt.datetime] = _created_at()
+    legal_review: Mapped[str] = mapped_column(Text, server_default=text("'draft'"))
+    """'draft' until a lawyer has reviewed the wording; candidates then see a note (D38)."""
 
 
 class Consent(Base):
@@ -219,7 +230,7 @@ class Consent(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     org_id: Mapped[uuid.UUID] = _org_fk(index=False)  # covered by (org_id, candidate_id)
     candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("candidates.id"))
-    invite_id: Mapped[uuid.UUID | None]  # foreign key added with the invites table (Phase 2)
+    invite_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("candidate_invites.id"))
     notice_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("notice_versions.id"))
     kind: Mapped[str] = mapped_column(Text)
     items: Mapped[list[Any]]
@@ -339,6 +350,113 @@ class EmailOutbox(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+INVITE_SOURCES = ("recruiter", "public")
+REQUEST_KINDS = ("other_format", "accommodation", "under_18")
+REQUEST_STATUSES = ("open", "approved", "declined")
+SESSION_STATUSES = ("created",)
+"""Phase 3 adds the live states (connected, completed, interrupted ...)."""
+
+
+class CandidateInvite(Base):
+    """One candidate's link to one interview (decisions.md Q18, D37, D41). Tenant-scoped.
+
+    Looked up by token through ``app_find_candidate_invite`` (migration 0004): the
+    candidate has no account. Only the token's SHA-256 is used for lookups; the
+    token itself is kept encrypted with the company's key, so recruiters can copy
+    the link again.
+    """
+
+    __tablename__ = "candidate_invites"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("source", INVITE_SOURCES), name="source"),
+        Index(None, "interview_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interviews.id"))
+    candidate_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("candidates.id"), index=True)
+    source: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    token_enc: Mapped[bytes]
+    expires_at: Mapped[dt.datetime]
+    max_attempts: Mapped[int] = mapped_column(Integer)
+    resume_hours: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_ip: Mapped[str | None] = mapped_column(INET)
+    created_at: Mapped[dt.datetime] = _created_at()
+    email_sent_at: Mapped[dt.datetime | None]
+    opened_at: Mapped[dt.datetime | None]
+    consented_at: Mapped[dt.datetime | None]
+    """Set by a consent, cleared by a withdrawal. The ledger (``consents``) is the record."""
+    interview_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("interview_versions.id")
+    )
+    """The published version the candidate consented to."""
+    preflight: Mapped[dict[str, Any] | None]
+    preflight_at: Mapped[dt.datetime | None]
+    prefs: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    """Self-serve settings from pre-flight (Q7 Tier 1), used by the voice interview."""
+    started_at: Mapped[dt.datetime | None]
+    revoked_at: Mapped[dt.datetime | None]
+
+
+class CandidateRequest(Base):
+    """A request for another format, an accommodation, or an under-18 referral (D43, D44).
+
+    ``note_enc`` may reveal a disability (Q7), so it is encrypted and shown only to
+    people who can manage candidates.
+    """
+
+    __tablename__ = "candidate_requests"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("kind", REQUEST_KINDS), name="kind"),
+        CheckConstraint(_in("status", REQUEST_STATUSES), name="status"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    invite_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("candidate_invites.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    options: Mapped[list[Any]] = mapped_column(server_default=text("'[]'::jsonb"))
+    note_enc: Mapped[bytes | None]
+    status: Mapped[str] = mapped_column(Text, server_default=text("'open'"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    decided_at: Mapped[dt.datetime | None]
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class InterviewSession(Base):
+    """One attempt at the interview, created by the consent gate (idea.md Phase 2).
+
+    Phase 3 attaches the live voice room to it.
+    """
+
+    __tablename__ = "interview_sessions"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("status", SESSION_STATUSES), name="status"),
+        UniqueConstraint("invite_id", "attempt_no"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    invite_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("candidate_invites.id"))
+    interview_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_versions.id"))
+    consent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("consents.id"))
+    attempt_no: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'created'"))
+    ip: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 TENANT_TABLES = (
     "organizations",
     "org_keys",
@@ -350,10 +468,74 @@ TENANT_TABLES = (
     "audit_logs",
     "notice_versions",
     "team_invites",
+    "candidate_invites",
+    "candidate_requests",
+    "interview_sessions",
 )
 PLATFORM_TABLES = ("users", "login_tokens", "user_sessions", "email_outbox")
 """Not tenant-scoped: no org_id, no row-level security."""
-SECURITY_DEFINER_FUNCTIONS = ("app_user_memberships(uuid)", "app_find_team_invite(bytea)")
-"""Cross-org lookups that row-level security would otherwise hide (migration 0002)."""
+SECURITY_DEFINER_FUNCTIONS = (
+    "app_user_memberships(uuid)",
+    "app_find_team_invite(bytea)",
+    "app_find_candidate_invite(bytea)",
+    "app_find_public_interview(text)",
+)
+"""Cross-org lookups that row-level security would otherwise hide (migrations 0002, 0004)."""
 APPEND_ONLY_TABLES = ("audit_logs", "consents")
 IMMUTABLE_TABLES = ("interview_versions", "notice_versions")
+
+
+AI_RUN_KINDS = ("draft", "chat")
+AI_RUN_MODES = ("ai", "library_only", "fake")
+AI_RUN_STATUSES = ("running", "done", "failed", "refused", "interrupted")
+
+
+class AiRun(Base):
+    """One assistant request and its result: also the AI usage log (decisions.md D23).
+
+    ``base_plan`` is the draft the suggestions were made against; with the
+    ``decisions`` already taken it tells which changes still apply (D26).
+    Tenant-scoped (row-level security, migration 0003).
+    """
+
+    __tablename__ = "ai_runs"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("kind", AI_RUN_KINDS), name="kind"),
+        CheckConstraint(_in("mode", AI_RUN_MODES), name="mode"),
+        CheckConstraint(_in("status", AI_RUN_STATUSES), name="status"),
+        Index(None, "org_id", "created_at"),
+        Index(None, "interview_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk(index=False)
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interviews.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'running'"))
+    stage: Mapped[str | None] = mapped_column(Text)
+    """Progress shown while running, e.g. "Choosing competencies"."""
+    model_requested: Mapped[str | None] = mapped_column(Text)
+    model_served: Mapped[str | None] = mapped_column(Text)
+    """Differs from the requested model when the refusal fallback answered."""
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    effort: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str | None] = mapped_column(Text)
+    """The recruiter's chat message."""
+    base_plan: Mapped[dict[str, Any] | None]
+    base_revision: Mapped[int | None] = mapped_column(Integer)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    """Changes, notes, the chat reply and the job description analysis."""
+    decisions: Mapped[list[Any]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    """``[{change_id, status, by, at}]`` in the order they were taken."""
+    input_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    output_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    request_id: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+    finished_at: Mapped[dt.datetime | None]

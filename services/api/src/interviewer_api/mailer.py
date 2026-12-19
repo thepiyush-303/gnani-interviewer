@@ -20,7 +20,7 @@ from interviewer_api.settings import ApiSettings
 
 log = logging.getLogger("interviewer_api.mailer")
 
-EmailKind = Literal["magic_link", "team_invite"]
+EmailKind = Literal["magic_link", "team_invite", "candidate_invite", "candidate_notice"]
 
 
 async def send_email(
@@ -57,4 +57,34 @@ def team_invite_email(*, org_name: str, inviter: str, role: str, link: str) -> t
         f"You're invited to join {org_name} on Interviewer",
         f"{inviter} invited you to join {org_name} as a {role_label}.\n\n"
         f"Accept the invitation (valid for 7 days):\n{link}",
+    )
+
+
+def candidate_invite_email(
+    *, org_name: str, role: str, duration_min: int, skills: list[str], link: str, days: int
+) -> tuple[str, str]:
+    """The invite (D40): a short notice up front, the full notice behind the link (Q7)."""
+    return (
+        f"Your interview for {role} at {org_name}",
+        f"{org_name} invites you to an interview for the {role} role.\n\n"
+        f"Before you start, please know:\n"
+        f"- Your interviewer is an AI, not a person. A person at {org_name} makes the "
+        f"hiring decision.\n"
+        f"- The interview takes about {duration_min} minutes, by voice in your browser. "
+        f"The audio is recorded and turned into text.\n"
+        f"- Skills assessed: {', '.join(skills)}.\n\n"
+        f"Read the full notice and start here (the link works for {days} days):\n{link}\n\n"
+        f"Prefer another format, or need extra time? Open the link and choose "
+        f'"Ask for another format". Asking never counts against you.\n',
+    )
+
+
+def candidate_notice_email(
+    *, candidate: str, role: str, what: str, interview_url: str
+) -> tuple[str, str]:
+    """To the interview's owner when a candidate asks for something or withdraws (D43)."""
+    return (
+        f"{candidate} {what} ({role})",
+        f"{candidate} {what} for the {role} interview.\n\n"
+        f"See the details and answer on the interview's Candidates tab:\n{interview_url}\n",
     )

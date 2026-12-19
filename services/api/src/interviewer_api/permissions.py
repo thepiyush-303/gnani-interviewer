@@ -26,18 +26,35 @@ class Permission(StrEnum):
     ORG_MANAGE = "org.manage"
     """Company name and settings."""
     AUDIT_READ = "audit.read"
+    CANDIDATES_READ = "candidates.read"
+    """See candidates, their links and statuses (decisions.md Q18)."""
+    CANDIDATES_MANAGE = "candidates.manage"
+    """Add candidates, withdraw links, answer requests and read their details (Q18)."""
 
 
 ROLE_PERMISSIONS: dict[MemberRole, frozenset[Permission]] = {
     MemberRole.ADMIN: frozenset(Permission),
     MemberRole.RECRUITER: frozenset(
-        {Permission.INTERVIEWS_READ, Permission.INTERVIEWS_WRITE, Permission.TEAM_READ}
+        {
+            Permission.INTERVIEWS_READ,
+            Permission.INTERVIEWS_WRITE,
+            Permission.TEAM_READ,
+            Permission.CANDIDATES_READ,
+            Permission.CANDIDATES_MANAGE,
+        }
     ),
     # Later also: approve plans and decide on candidates (D5).
-    MemberRole.HIRING_MANAGER: frozenset({Permission.INTERVIEWS_READ, Permission.TEAM_READ}),
+    MemberRole.HIRING_MANAGER: frozenset(
+        {Permission.INTERVIEWS_READ, Permission.TEAM_READ, Permission.CANDIDATES_READ}
+    ),
     # Viewer/Auditor: read-only, including the audit log (D5, D12).
     MemberRole.VIEWER: frozenset(
-        {Permission.INTERVIEWS_READ, Permission.TEAM_READ, Permission.AUDIT_READ}
+        {
+            Permission.INTERVIEWS_READ,
+            Permission.TEAM_READ,
+            Permission.AUDIT_READ,
+            Permission.CANDIDATES_READ,
+        }
     ),
 }
 

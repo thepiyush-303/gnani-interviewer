@@ -23,7 +23,27 @@ const ACTION_LABEL: Record<string, string> = {
   "interview.draft_edited": "Draft edited",
   "interview.published": "Interview published",
   "interview.closed": "Interview closed",
+  "ai.draft_requested": "Assistant draft requested",
+  "ai.chat_requested": "Assistant change requested",
+  "ai.changes_applied": "Assistant suggestions decided",
   "demo.seeded": "Demo data created",
+  "candidates.invited": "Candidate invited",
+  "candidates.link_copied": "Candidate link copied",
+  "candidates.email_resent": "Invite email sent again",
+  "candidates.link_revoked": "Candidate link withdrawn",
+  "candidates.rules_changed": "Link rules changed",
+  "candidates.public_link_opened": "Public link opened",
+  "candidates.public_link_closed": "Public link closed",
+  "candidates.request_decided": "Candidate request answered",
+  "candidate.registered": "Candidate signed up (public link)",
+  "candidate.link_emailed_again": "Link emailed again (public link)",
+  "candidate.link_opened": "Candidate opened the link",
+  "candidate.consented": "Candidate gave consent",
+  "candidate.consent_withdrawn": "Candidate withdrew consent",
+  "candidate.requested": "Candidate made a request",
+  "candidate.under_18": "Candidate not 18 or older",
+  "candidate.preflight_passed": "Candidate passed device checks",
+  "candidate.session_started": "Candidate started the interview",
 };
 
 const DETAIL_LABEL: Record<string, string> = {
@@ -34,6 +54,16 @@ const DETAIL_LABEL: Record<string, string> = {
   to: "to",
   version_no: "version",
   template_id: "template",
+  mode: "mode",
+  model: "model",
+  applied: "accepted",
+  stale: "no longer applied",
+  rejected: "rejected",
+  emailed: "emailed",
+  kind: "kind",
+  attempt_no: "attempt",
+  rtt_ms: "delay (ms)",
+  jitter_ms: "variation (ms)",
 };
 
 function details(entry: AuditEntry): string {
@@ -85,7 +115,7 @@ export function AuditPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
+      <h1 className="text-title">Audit log</h1>
       <p className="max-w-3xl text-sm text-muted-foreground">
         Every change in this company, newest first. Entries can&apos;t be edited or deleted. Draft edits are
         recorded at most once per person per interview every 15 minutes.

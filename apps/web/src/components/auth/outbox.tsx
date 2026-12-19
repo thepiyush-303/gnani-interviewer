@@ -31,7 +31,7 @@ export function Outbox() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 py-10">
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Developer outbox</h1>
+        <h1 className="text-title">Developer outbox</h1>
         <Button variant="outline" size="sm" className="ml-auto" onClick={load}>
           Refresh
         </Button>

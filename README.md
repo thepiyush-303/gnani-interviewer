@@ -4,7 +4,7 @@ An AI voice interviewer for hiring teams: set up a role, share a link, review ev
 results. [idea.md](idea.md) has the research and the phase plan, [decisions.md](decisions.md)
 the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
 
-**Status: Phase 1a, recruiter setup** (on branch `phase-1a-recruiter-setup`). Built so far:
+**Status: Phase 2, candidate entry** (on branch `phase-2-candidate-entry`; progress in [PROGRESS.md](PROGRESS.md)). Built so far:
 - Stage 0: the Interview Plan schema and its checker; a starter library for software
   engineering, customer support and campus freshers; consent profiles; a database with tenant
   isolation, an append-only audit log and consent ledger, and encrypted candidate data;
@@ -13,9 +13,16 @@ the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
   invitations and roles; creating interviews from a template or blank; a section-by-section
   plan editor with autosave and the checker's findings next to each field; publishing frozen
   versions; closing; an audit log.
+- Phase 1b: an assistant that drafts a plan from a pasted job description and makes chat
+  edits, every suggestion reviewed before it applies; a wording check for job descriptions;
+  library-only drafts when AI isn't set up; daily limits and a usage log; a new look with
+  light and dark themes.
+- Phase 2: candidate links (one per candidate, plus a public sign-up link per interview);
+  the candidate's notice and consent; requests for another format or an accommodation;
+  device checks; and the consent gate in front of "Start interview".
 
-Not built yet: the AI setup assistant (Phase 1b), candidate screens, scheduling and voice.
-[decisions.md](decisions.md) ("What's built (Phase 1a)") explains it all in plain words.
+Not built yet: the voice interview itself (Phase 3), scheduling, scoring and review.
+[decisions.md](decisions.md) ("What's built" sections) explains it all in plain words.
 
 ## Layout
 
@@ -66,6 +73,31 @@ Pulled new code? Run `make migrate` again, because new phases add tables.
 The browser only talks to the website. The website forwards `/api/v1/...` to the API
 (`API_BASE_URL`), which accepts changes only from `WEB_BASE_URL` (Origin check).
 
+### The AI assistant
+
+It works in one of three ways, set by `AI_MODE` in `.env` (default `auto`):
+
+- **Real AI (Claude Opus 5.5):** sign in once with `ant auth login   # or set ANTHROPIC_API_KEY`.
+  Run it yourself, in your own terminal: it opens a browser to a Claude Console account. The
+  API notices the sign-in within a minute, without a restart. Calls are billed to that account.
+- **Sample replies:** `AI_MODE=fake` tries the whole flow without AI (development only; the API
+  refuses to start with it when `ENVIRONMENT=prod`).
+- **No AI:** with no sign-in or key (or `AI_MODE=off`), drafts come from the starter library,
+  labelled "Made without AI", and chat is off.
+
+Limits per company per 24 hours: `AI_DAILY_DRAFTS` (20) and `AI_DAILY_CHAT_EDITS` (200).
+**Settings → AI assistant** shows which mode is on and what has been used.
+
+### Candidates
+
+After publishing an interview, open its **Candidates** tab. Add a candidate (their invite
+email appears in the developer outbox, http://localhost:3000/dev/outbox), or open the public
+link. The candidate's link (`/i/...`) shows the notice, asks for consent, runs the device
+checks and ends at "Start interview". The voice interview itself is Phase 3.
+
+The public sign-up form uses Cloudflare Turnstile. Locally it uses Cloudflare's public test
+keys, which always pass, and the API skips the check when `TURNSTILE_SECRET_KEY` is empty.
+
 ### Production notes
 
 - Run the website behind a load balancer or proxy that appends the visitor's address to
@@ -74,6 +106,11 @@ The browser only talks to the website. The website forwards `/api/v1/...` to the
   website server's address in the API's `TRUSTED_PROXY_IPS`.
 - Set `ENVIRONMENT=prod`: this turns off the demo buttons and outbox and makes the session
   cookie `Secure`.
+- For the AI assistant, give the API an `ANTHROPIC_API_KEY` from your secret store. Don't
+  rely on an `ant auth login` sign-in on a server.
+- For the public sign-up link, create a Turnstile widget in a (free) Cloudflare account. Give
+  the API its `TURNSTILE_SECRET_KEY` (it refuses to start in production without one) and
+  build the website with `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (decisions.md D39).
 
 Check a plan from a starter template (the response includes its validation report):
 
