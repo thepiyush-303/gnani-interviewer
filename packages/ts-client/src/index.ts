@@ -75,6 +75,18 @@ export type AiJdFinding = Schemas["AiJdFinding"];
 export type JdAnalysis = Schemas["JdAnalysis"];
 export type ApplyOut = Schemas["ApplyOut"];
 
+// Candidates (decisions.md Q18)
+export type LinkRules = Schemas["LinkRules"];
+export type CandidatesList = Schemas["CandidatesOut"];
+export type CandidateRow = Schemas["CandidateOut"];
+export type CandidateStatus = Schemas["CandidateOut"]["status"];
+export type CandidateRequestRow = Schemas["RequestOut"];
+export type AccommodationOption = NonNullable<Schemas["RequestOut"]["options"]>[number];
+export type CandidateView = Schemas["CandidateView"];
+export type CandidatePrefs = Schemas["CandidatePrefs"];
+export type CandidateNotice = Schemas["NoticeOut"];
+export type PublicInterview = Schemas["PublicInterviewOut"];
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

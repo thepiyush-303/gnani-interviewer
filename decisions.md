@@ -30,6 +30,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q15 | Phase 1a decisions: login, team, interviews, editor, publishing | Magic link plus dev-only demo buttons, self-serve sign-up plus a demo company, 4 roles, full section editor with live checker, shadcn/ui, per-warning acknowledgement, autosave, new version on re-publish; D12–D18 added while designing and building (see also "What's built (Phase 1a)") | Decided (2026-12-19) |
 | Q16 | Phase 1b decisions: the AI assistant and the new look | Claude Opus 5.5 drafts a plan from a pasted job description and makes chat edits; every suggestion is a change to accept or reject; library-only drafts ("Made without AI") when AI isn't set up; 20 drafts and 200 chat edits per company per day; AI items need "Mark reviewed"; the whole site follows DESIGN.md's visual system, dark only (see also "What's built (Phase 1b)") | Decided (2026-12-19) |
 | Q17 | Light and dark themes, and a Next.js check | A sun/moon button switches themes; dark by default; light theme with a grey page and white cards; a lighter aurora in light mode; the choice is kept in the browser; signed-in pages skip Next.js's instant-navigation check | Decided (2026-12-19) |
+| Q18 | Phase 2 decisions: candidate entry | Both link kinds (one per candidate, plus a public link per interview), invite email plus a copyable link, our draft notice labelled until a lawyer reviews it, Cloudflare Turnstile on the public form, links last 14 days with 1 attempt and a 24-hour return window, a browser test tone for the speaker check, requests listed in the app and emailed, under-18s routed to a person, progress tracked in PROGRESS.md | Decided (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -1924,7 +1925,7 @@ _Decided 2026-12-19, by your answers while planning Phase 1b. Nothing here was c
 
 ## What's built (Phase 1b)
 
-_Updated 2026-12-19._ This explains, in plain words, what the Phase 1b decisions (Q16, D19–D30) turned into. **Nothing is committed yet:** it all sits on the branch `phase-1b-ai-assistant`.
+_Updated 2026-12-19._ This explains, in plain words, what the Phase 1b decisions (Q16, D19–D30) turned into. It is committed and pushed on the branch `phase-1b-ai-assistant` (not merged into `main` yet).
 
 **In one line:** a recruiter can paste a job description and get a full draft interview plan in about a minute, review every part as a suggestion, ask for changes in plain words, and publish, with each AI-written item marked until a person has read it. The whole website has the new dark look.
 
@@ -2010,3 +2011,79 @@ _Decided 2026-12-19, by your answers._ D31–D34 replace D29's "dark only".
 - **Two colours are a shade darker than the preview you picked,** so small text reaches the usual readability minimum (WCAG AA) on the grey page: links and focus blue `#0068d6` (preview `#0070e0`) and error red `#c81e1e` (preview `#dc2626`).
 - **Fixed while doing this (a Phase 1b bug):** the card shadow was replacing the outline drawn around cards. So the faint edge on every card, and the blue outline on the chosen "Start from" card, were hidden in Phase 1b. Both show again, in both themes.
 - **Checked:** lint, type check and production build pass. A scripted headless browser took screenshots of the home, sign-in, interviews, editor, questions, new-interview and settings pages in both themes. It also clicked the button: the theme switched, the choice was saved and survived a reload. Nobody has clicked through by hand yet.
+
+---
+
+## Q18. Phase 2 decisions: candidate entry
+
+_Decided 2026-12-19, by your answers while planning Phase 2 (idea.md §7, Phase 2). Nothing here was chosen without asking you; the technical notes at the end are the "how", open to change._
+
+**Phase 2 in one line:** a candidate opens an interview link, reads who is interviewing them and how, gives consent (or asks for another format), checks their microphone, speaker and connection, and reaches a "ready to start" screen. The voice interview itself is Phase 3.
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D36 | Scope | **All of Phase 2:** invite links, landing page with the AI notice, consent, opt-out and accommodation requests, pre-flight checks, and the server-side consent gate in front of "start interview". |
+| D37 | Link kinds | **Both:** a unique link per candidate (the recruiter enters name and email), and one **public link** per interview where candidates register themselves with name and email (idea.md INV-01, INV-02). |
+| D38 | Notice wording | **Our own draft, labelled.** Written from Q7 and stored as notice version 1. Candidates see a visible note, "Draft wording, not yet legally reviewed", until a reviewed version replaces it. A new version makes candidates consent again. |
+| D39 | Bot protection | **Cloudflare Turnstile** on the public link's sign-up form, plus a limit per visitor IP address. Locally it runs with Cloudflare's public test keys and needs no account; production needs a free Cloudflare site key and secret. |
+| D40 | Invite email | **Email plus a copyable link.** The invite email (short AI notice, the link, and a "prefer another format?" link) goes to the developer outbox like sign-in emails today; the recruiter can also copy the link. A real email provider comes later (T3). |
+| D41 | Link rules | **Default per interview: link valid 14 days, 1 interview attempt, and 24 hours to come back** after consenting. Recruiters can change these per interview, and open or close the public link. |
+| D42 | Speaker test | **A test tone made in the browser**, then "Did you hear it?" Yes/No. It becomes a sample of the AI's real voice in Phase 3. |
+| D43 | Opt-out and accommodation requests | **Listed in the app and emailed.** A **Requests** list on the interview's Candidates tab with Approve and Decline, plus an email to the interview's owner (developer outbox for now). The full approval workflow is later (P1). |
+| D44 | Under 18 | **Routed to a person.** A candidate who doesn't confirm they are 18 or older can't start the AI interview. They see "The company will contact you about another format", and an under-18 request appears in the recruiter's Requests list. |
+| D45 | Branch | `phase-2-candidate-entry`, from `phase-1b-ai-assistant` (1b is pushed but not merged). |
+| D46 | Progress tracking | A root **PROGRESS.md**: one section per phase with a status line, a checklist ticked as work is done, the checks run, what is untested, and what is next. decisions.md keeps only decisions. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **Links work only for published interviews.** A candidate sees the version that is current when they open the link, and their consent records that version. Closing the interview stops all its links.
+- **Please confirm or change these choices, made while planning:**
+  - **Optional consent items shown:** only "help improve the service". Résumé tailoring and SMS/WhatsApp reminders are not in the MVP (Q7 open items 4 and 11), so offering them would promise something that doesn't exist. Demographic questions come after the interview (Phase 7 or later).
+  - **Who sees candidates:** everyone who can see interviews sees candidates' names, emails and statuses. Only Admins and Recruiters can invite, withdraw links and answer requests, and only they can read a request's details, because those may reveal a disability (Q7).
+  - **Public sign-up with an email that already has a link** for that interview: the link is emailed to that address, not shown on screen, so nobody can take over someone else's interview by typing their email.
+- **Recruiters can copy a candidate's link again later.** The link is stored encrypted with the company's own key; only its fingerprint is used to look it up.
+- **Self-serve settings in pre-flight (Q7 Tier 1):** live captions (on by default), slower AI speech and extra thinking time. They are saved now and used by the voice interview in Phase 3.
+- **The network check** times about 10 small requests to our server and reports delay and variation. It can't measure packet loss without the voice connection; that comes in Phase 3.
+- **Added while building:**
+  - **Re-publishing asks for consent again.** The notice lists the skills assessed, and a new version may change them, so consent is tied to the version the candidate read.
+  - **"Ready" means consent plus passed device checks.** "Start interview" refuses without both. Pressing it again within the return window gives back the same attempt instead of using another.
+  - **The return window (D41) counts from the start of an attempt.** After it, a link with no attempts left shows "This link has been used".
+  - **At most 5 requests per link**, because each one emails the interview's owner.
+  - **Request details stay out of the audit log;** it records only that a request was made, and its kind.
+  - **A withdrawn or closed link says nothing about the interview** behind it: no company, role or skills.
+  - **Link tokens travel in the request body, not the address the API sees,** so they don't end up in server logs. The candidate's page is marked "no-referrer" and "don't index".
+
+---
+
+## What's built (Phase 2)
+
+_Updated 2026-12-19._ What the Phase 2 decisions (Q18, D36–D46) turned into. It is committed and pushed on the branch `phase-2-candidate-entry` (not merged into `main` yet). Day-to-day status is in [PROGRESS.md](PROGRESS.md).
+
+**In one line:** a recruiter can invite candidates to a published interview, or share one public link; each candidate reads a clear notice, gives (or withdraws) consent, can ask for another format at any point, checks their microphone, speaker and connection, and reaches "Start interview", which only opens with a current consent.
+
+| Area | What you can do |
+| --- | --- |
+| **Candidates tab** (interview page) | Add a candidate by name and email; the invite email goes out (developer outbox for now) and the link can be copied again later. Withdraw a link, or email it again. See each candidate's stage: invited, opened, gave consent, ready, started, asked for another format, under 18, expired, withdrawn. |
+| **Public link** | Open or close one sign-up link per interview. Candidates give their name and email behind Cloudflare Turnstile, at most 10 sign-ups per network per hour, and land on their own link. |
+| **Link rules** | Per interview: link lifetime (default 14 days), attempts (1) and return window (24 hours). They apply to links created afterwards. |
+| **Requests** | Requests for another format or an accommodation, and under-18 referrals, with Approve and Decline. The interview's owner gets an email. Only Admins and Recruiters see the details. |
+| **Candidate's page** (`/i/...`) | The notice (labelled as draft wording), separate tick-boxes with nothing pre-ticked, "Ask for another format" on every step, "Withdraw my consent", the device checks with self-serve settings (captions, slower speech, extra thinking time), and "Start interview". |
+| **Records** | Every consent and withdrawal is a new row in the consent ledger, with the notice version, its fingerprint, the items, time, IP address and browser. Every step is in the audit log. |
+
+### How to try it
+
+1. `make migrate` (this phase adds migration 0004). The database server needs the same step.
+2. Sign in, open a **published** interview, then the **Candidates** tab, and add yourself as a candidate.
+3. Open the link from the developer outbox (http://localhost:3000/dev/outbox), ideally in a private window, and go through the notice, consent and device checks.
+4. Try the public link too, and "Ask for another format"; then look at the Requests list and the audit log.
+
+### Not done yet, and honest limits
+
+- **The voice interview isn't there:** "Start interview" sets up the attempt and stops ("this test version stops here"). Phase 3 connects the voice room, the AI voice sample and the spoken AI disclosure.
+- **The notice wording is our draft,** not reviewed by a lawyer (D38). English only.
+- **Production needs** a real email provider (T3) and Turnstile keys (D39).
+- **Approve and Decline only record the answer;** arranging the alternative is done with the candidate directly (the P1 workflow comes later). No scheduling yet (Q6).
+- **Tested:** 15 new API and database tests (350 in all), and a scripted browser run through the whole candidate journey with a simulated microphone, in both themes. **Nobody has clicked through by hand yet,** and it hasn't been tried with a real microphone or on a phone.
+

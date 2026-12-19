@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { VersionSummary } from "@interviewer/ts-client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,11 +29,14 @@ export function PlanTabs({
   onTab,
   interviewId,
   versions,
+  candidates,
 }: {
   tab: TabId;
   onTab: (tab: TabId) => void;
   interviewId?: string;
   versions?: VersionSummary[];
+  /** The Candidates tab (decisions.md Q18); only on the live interview, not on frozen versions. */
+  candidates?: ReactNode;
 }) {
   const { issues } = useEditor();
   const errorsIn = (id: TabId) =>
@@ -51,6 +56,7 @@ export function PlanTabs({
             </TabsTrigger>
           );
         })}
+        {candidates && <TabsTrigger value="candidates">Candidates</TabsTrigger>}
       </TabsList>
       <div className="pt-4">
         <TabsContent value="role">
@@ -71,6 +77,7 @@ export function PlanTabs({
         <TabsContent value="review">
           <ReviewTab interviewId={interviewId} versions={versions} />
         </TabsContent>
+        {candidates && <TabsContent value="candidates">{candidates}</TabsContent>}
       </div>
     </Tabs>
   );

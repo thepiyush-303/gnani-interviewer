@@ -11,6 +11,8 @@ from interviewer_api.routes import (
     assistant,
     audit_log,
     auth,
+    candidate,
+    candidates,
     dev,
     health,
     interviews,
@@ -44,6 +46,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     # The assistant's model. None: chosen per run from AI_MODE and the credentials
     # found (Claude, or sample replies). Tests put a scripted model here.
     app.state.plan_model = None
+    # Cloudflare Turnstile check for the public sign-up form (D39). None: the real
+    # check (or none without a secret, outside production). Tests put a stand-in here.
+    app.state.turnstile = None
 
     app.add_middleware(
         CORSMiddleware,
@@ -58,6 +63,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(team.router)
     app.include_router(interviews.router)
     app.include_router(assistant.router)
+    app.include_router(candidates.router)
+    app.include_router(candidate.router)
     app.include_router(audit_log.router)
     # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
     app.include_router(dev.router)

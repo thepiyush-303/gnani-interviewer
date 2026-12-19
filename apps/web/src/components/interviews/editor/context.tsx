@@ -22,7 +22,7 @@ export type Library = {
 /** Interview fields that live next to the plan, not inside it. */
 export type OuterFields = { department: string; job_description: string };
 
-export type TabId = "role" | "competencies" | "questions" | "screening" | "settings" | "review";
+export type TabId = "role" | "competencies" | "questions" | "screening" | "settings" | "review" | "candidates";
 
 export type EditorState = {
   draft: Draft;

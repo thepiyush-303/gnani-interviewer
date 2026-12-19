@@ -24,6 +24,7 @@ import { formatDate } from "@/lib/labels";
 import { asDraft, type Draft } from "@/lib/plan-draft";
 import { cn } from "@/lib/utils";
 
+import { CandidatesTab } from "../candidates/candidates-tab";
 import { StatusBadge } from "../status-badge";
 import { AssistantPanel } from "./assistant/assistant-panel";
 import { useAssistant } from "./assistant/use-assistant";
@@ -101,14 +102,21 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
     job_description: initial.job_description ?? "",
   });
   const [issues, setIssues] = useState<Issue[]>(initial.report.issues);
-  const [tab, setTab] = useState<TabId>(initial.status === "draft" && initial.draft_revision === 0 ? "role" : "review");
+  const searchParams = useSearchParams();
+  // ?tab=candidates comes from the email a recruiter gets about a candidate's request (D43).
+  const [tab, setTab] = useState<TabId>(
+    searchParams.get("tab") === "candidates"
+      ? "candidates"
+      : initial.status === "draft" && initial.draft_revision === 0
+        ? "role"
+        : "review",
+  );
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishKey, setPublishKey] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
   // Opened from "New interview → From a job description" with ?assistant=1 (D25).
-  const searchParams = useSearchParams();
   const [assistantOpen, setAssistantOpen] = useState(() => searchParams.get("assistant") === "1");
   const draftRef = useRef(draft);
   const fieldsRef = useRef(fields);
@@ -308,7 +316,13 @@ function Editor({ detail: initial, meta, library, onReload }: Loaded & { onReloa
             </p>
           )}
 
-          <PlanTabs tab={tab} onTab={setTab} interviewId={detail.id} versions={detail.versions} />
+          <PlanTabs
+            tab={tab}
+            onTab={setTab}
+            interviewId={detail.id}
+            versions={detail.versions}
+            candidates={can("candidates.read") ? <CandidatesTab interviewId={detail.id} status={detail.status} /> : undefined}
+          />
         </div>
         {assistantOpen && (
           <AssistantPanel

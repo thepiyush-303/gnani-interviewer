@@ -21,6 +21,7 @@ const TAB_LABEL: Record<TabId, string> = {
   screening: "Screening",
   settings: "Settings",
   review: "Overall",
+  candidates: "Candidates",
 };
 
 export function tabForPath(path: string): TabId {

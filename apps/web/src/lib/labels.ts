@@ -1,4 +1,7 @@
 import type {
+  AccommodationOption,
+  CandidateRequestRow,
+  CandidateStatus,
   DoNotConsider,
   MemberRole,
   ProbeType,
@@ -73,6 +76,31 @@ export const ANCHOR_LEVELS = [
   { field: "meets", label: "Level 3 · Meets" },
   { field: "exceeds", label: "Level 4 · Exceeds" },
 ] as const;
+
+export const CANDIDATE_STATUS_LABEL: Record<CandidateStatus, string> = {
+  invited: "Invited",
+  opened: "Opened the link",
+  consented: "Gave consent",
+  ready: "Ready to start",
+  started: "Started",
+  requested_alternative: "Asked for another format",
+  under_18: "Not 18 or older",
+  expired: "Link expired",
+  revoked: "Link withdrawn",
+};
+
+export const REQUEST_KIND_LABEL: Record<CandidateRequestRow["kind"], string> = {
+  other_format: "Another format",
+  accommodation: "Accommodation",
+  under_18: "Under 18: needs a person",
+};
+
+export const ACCOMMODATION_LABEL: Record<AccommodationOption, string> = {
+  extra_time: "Extra time",
+  text_interview: "A written (text) interview instead of voice",
+  human_interviewer: "A person instead of the AI",
+  schedule: "A different deadline or time",
+};
 
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
