@@ -42,6 +42,13 @@
   --color-success: var(--success);
   --color-signal: var(--signal);
   --color-signal-soft: var(--signal-soft);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle-foreground);
+  --color-faint: var(--faint-foreground);
+  --color-ai: var(--ai-foreground);
+  --color-aurora-foreground: var(--aurora-foreground);
+  /* A theme shadow (not a custom utility), so it stacks with ring-* outlines. */
+  --shadow-card: var(--card-shadow);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -53,12 +60,77 @@
 }
 
 /*
- * One dark theme (decisions.md D29), from DESIGN.md's visual system: a black canvas,
- * near-black and charcoal surfaces, hairline white borders, white as the action
- * colour and one electric blue for links, focus and small signals. Only colours,
- * type and shapes come from DESIGN.md; all wording is ours.
+ * Two themes (decisions.md D29, D31–D34). Dark is DESIGN.md's visual system: a black
+ * canvas, near-black and charcoal surfaces, hairline white borders, white as the action
+ * colour and one electric blue for links, focus and small signals. DESIGN.md has no
+ * light theme, so the light one mirrors it: a grey page, white cards, black as the
+ * action colour, and the accents a shade darker so small text stays readable on white.
+ * The <html> element carries `dark` unless the person picked light (lib/theme.ts).
+ * Only colours, type and shapes come from DESIGN.md; all wording is ours.
  */
-:root,
+:root {
+  color-scheme: light;
+
+  --background: #f5f5f7; /* grey page */
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+  --primary: #0a0a0b; /* black is the action colour */
+  --primary-foreground: #ffffff;
+  --secondary: #ededf0; /* secondary buttons, active tab, hover */
+  --secondary-foreground: #0a0a0b;
+  --muted: #ededf0;
+  --muted-foreground: #5f6368;
+  --accent: #e3e3e7; /* hover */
+  --accent-foreground: #0a0a0b;
+  --surface: #ffffff; /* inputs, outline buttons, the nav pill */
+  --subtle-foreground: #3f4247;
+  --faint-foreground: #8b9098; /* placeholders */
+  --ai-foreground: #5b3db5;
+  --aurora-foreground: #0a0a0b;
+  --destructive: #c81e1e;
+  --warning: #b45309;
+  --success: #15803d;
+  --signal: #0068d6; /* Electric Signal, darker for white */
+  --signal-soft: #2563eb;
+  --border: rgb(0 0 0 / 10%); /* hairline */
+  --input: rgb(0 0 0 / 14%);
+  --ring: #0068d6;
+  --chart-1: #0068d6;
+  --chart-2: #9333ea;
+  --chart-3: #15803d;
+  --chart-4: #d97706;
+  --chart-5: #c2410c;
+  --radius: 0.5625rem; /* 9px: buttons and inputs */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0a0a0b;
+  --sidebar-primary: #0a0a0b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ededf0;
+  --sidebar-accent-foreground: #0a0a0b;
+  --sidebar-border: rgb(0 0 0 / 10%);
+  --sidebar-ring: #0068d6;
+
+  /* The aurora's blue → violet → pink order, in pale tints for dark text (D33). */
+  --aurora: linear-gradient(
+    180deg,
+    #ffffff 0.85%,
+    #e3eaff 33.4%,
+    #d6d8f8 49.68%,
+    #e2d2f7 70.84%,
+    #f5d9ef 95.8%,
+    #fde6f2 107.19%
+  );
+  --aurora-wash: linear-gradient(
+    90deg,
+    rgb(25 153 232 / 14%) 2.75%,
+    rgb(164 91 242 / 16%) 99.26%
+  );
+  --card-shadow: rgb(0 0 0 / 4%) 0 1px 2px 0, rgb(0 0 0 / 6%) 0 8px 30px 0;
+}
+
 .dark {
   color-scheme: dark;
 
@@ -70,11 +142,16 @@
   --popover-foreground: #ffffff;
   --primary: #ffffff; /* white is the action colour */
   --primary-foreground: #000000;
-  --secondary: #1c1d1f; /* Charcoal: inputs, secondary buttons */
+  --secondary: #1c1d1f; /* Charcoal: secondary buttons, active tab, hover */
   --secondary-foreground: #ffffff;
   --muted: #1c1d1f;
   --muted-foreground: #888b91; /* Ash: secondary text (Fog is too faint for small text) */
   --accent: #2a2b2e; /* hover on Charcoal */
+  --surface: #1c1d1f; /* Charcoal: inputs, outline buttons, the nav pill */
+  --subtle-foreground: #b8babf; /* Silver Mist: quiet labels */
+  --faint-foreground: #70757c; /* Fog: placeholders */
+  --ai-foreground: #d7c8ff; /* text on the aurora wash */
+  --aurora-foreground: #ffffff;
   --accent-foreground: #ffffff;
   --destructive: #ff6b6b;
   --warning: #ffb764; /* Amber Glow */
@@ -113,7 +190,7 @@
     rgb(25 153 232 / 15%) 2.75%,
     rgb(164 91 242 / 15%) 99.26%
   );
-  --shadow-card: rgb(0 0 0 / 25%) 0 1px 4px 0, rgb(0 0 0 / 10%) 0 4px 59px 0;
+  --card-shadow: rgb(0 0 0 / 25%) 0 1px 4px 0, rgb(0 0 0 / 10%) 0 4px 59px 0;
 }
 
 @layer base {
@@ -180,15 +257,12 @@
 @utility bg-aurora-wash {
   background-image: var(--aurora-wash);
 }
-@utility shadow-card {
-  box-shadow: var(--shadow-card);
-}
 
 /* Links in running text. */
 @utility link {
   color: var(--signal);
   text-underline-offset: 3px;
   &:hover {
-    color: #ffffff;
+    color: var(--foreground);
   }
 }

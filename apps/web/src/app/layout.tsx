@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 
+import { ThemeSync } from "@/components/theme/theme";
 import { Toaster } from "@/components/ui/sonner";
+import { THEME_SCRIPT } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 import "./globals.css";
@@ -17,9 +19,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Dark only (decisions.md D29): the `dark` class also switches native controls.
-    <html lang="en" className={cn("dark h-full antialiased", "font-sans", inter.variable)}>
+    // Dark by default (decisions.md D31). The <head> script removes `dark` before the first
+    // paint when light was chosen, so <html> may differ from this markup: hence
+    // suppressHydrationWarning, which covers this element's attributes only.
+    <html lang="en" className={cn("dark h-full antialiased", "font-sans", inter.variable)} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
+        <ThemeSync />
         {children}
         <Toaster position="top-right" />
       </body>

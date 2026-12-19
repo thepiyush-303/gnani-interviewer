@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ThemeToggle } from "@/components/theme/theme";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,8 +67,8 @@ function Frame({ children }: { children: ReactNode }) {
           <Link href="/app" className="text-[15px] font-semibold tracking-[-0.3px]">
             Interviewer
           </Link>
-          {/* Floating pill nav (DESIGN.md): links are Ash at rest, white when active. */}
-          <nav className="mx-auto flex items-center gap-0.5 rounded-full border border-border bg-secondary px-1.5 py-1">
+          {/* Floating pill nav (DESIGN.md): links are grey at rest, full colour when active. */}
+          <nav className="mx-auto flex items-center gap-0.5 rounded-full border border-border bg-surface px-1.5 py-1">
             {nav.map((item) => {
               const active =
                 item.href === "/app" ? pathname === "/app" || pathname.startsWith("/app/interviews") : pathname.startsWith(item.href);
@@ -122,6 +123,7 @@ function Frame({ children }: { children: ReactNode }) {
                 <DropdownMenuItem onClick={signOut}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <ThemeToggle />
           </div>
         </div>
       </header>

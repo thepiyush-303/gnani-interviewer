@@ -14,10 +14,10 @@ const badgeVariants = cva(
         destructive:
           "bg-destructive/15 text-destructive focus-visible:ring-destructive/30 [a]:hover:bg-destructive/25",
         outline:
-          "border-border text-[#b8babf] [a]:hover:bg-secondary [a]:hover:text-foreground",
+          "border-border text-subtle [a]:hover:bg-secondary [a]:hover:text-foreground",
         warning: "bg-warning/15 text-warning",
         success: "bg-success/15 text-success",
-        ai: "border-white/10 bg-aurora-wash text-[#d7c8ff]",
+        ai: "border-border bg-aurora-wash text-ai",
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-signal underline-offset-4 hover:underline",

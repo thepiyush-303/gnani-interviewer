@@ -97,7 +97,7 @@ export function JdAnalysisView({ analysis }: { analysis: JdAnalysis }) {
     ["What points to the level", analysis.level_signals],
   ];
   return (
-    <details className="group rounded-xl border border-border bg-white/[0.02] p-3 text-sm">
+    <details className="group rounded-xl border border-border bg-foreground/[0.02] p-3 text-sm">
       <summary className="cursor-pointer list-none font-medium marker:hidden">
         What the AI read in the job description
         <span className="ml-1 text-muted-foreground group-open:hidden">(show)</span>

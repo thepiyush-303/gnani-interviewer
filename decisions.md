@@ -29,6 +29,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q14 | What do the ID formats, signals, "no unknown fields" and library checks mean? Library and template structure? | ID and signal rules, typo rejection, two rounds of library checks, and field-by-field structure of competencies, questions, screening and templates | Answered (2026-12-19) |
 | Q15 | Phase 1a decisions: login, team, interviews, editor, publishing | Magic link plus dev-only demo buttons, self-serve sign-up plus a demo company, 4 roles, full section editor with live checker, shadcn/ui, per-warning acknowledgement, autosave, new version on re-publish; D12–D18 added while designing and building (see also "What's built (Phase 1a)") | Decided (2026-12-19) |
 | Q16 | Phase 1b decisions: the AI assistant and the new look | Claude Opus 5.5 drafts a plan from a pasted job description and makes chat edits; every suggestion is a change to accept or reject; library-only drafts ("Made without AI") when AI isn't set up; 20 drafts and 200 chat edits per company per day; AI items need "Mark reviewed"; the whole site follows DESIGN.md's visual system, dark only (see also "What's built (Phase 1b)") | Decided (2026-12-19) |
+| Q17 | Light and dark themes, and a Next.js check | A sun/moon button switches themes; dark by default; light theme with a grey page and white cards; a lighter aurora in light mode; the choice is kept in the browser; signed-in pages skip Next.js's instant-navigation check | Decided (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -1988,3 +1989,24 @@ _Updated 2026-12-19._ This explains, in plain words, what the Phase 1b decisions
 - **The quality of real AI drafts is unmeasured.** The prompts follow Q2–Q5, but they need trying on real job descriptions, ideally with a small set of examples to compare against.
 - **Clicking through by hand:** the screenshots came from a script, not from a person using the site. Please do the steps above once yourself.
 - **Still deferred:** simulated candidates, the voice preview, job description upload or URL import (D19). The Docker setup and the GitHub CI workflow are still untested.
+
+---
+
+## Q17. Light and dark themes, and a Next.js check
+
+_Decided 2026-12-19, by your answers._ D31–D34 replace D29's "dark only".
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D31 | Theme switch | One **sun/moon button**. Inside the app it sits at the right end of the top bar; on the home and sign-in pages it sits in the top corner of the aurora card. **First visit is dark** (DESIGN.md's look); a click switches. The developer pages (status, outbox) follow the chosen theme but have no button. |
+| D32 | Light colours | DESIGN.md has no light theme, so ours mirrors it. **Grey page** (`#f5f5f7`) with **white cards** and hairline borders; near-black text (`#0a0a0b`); grey small text (`#5f6368`); a **black main button** with white text (the mirror of the white one); the same blue, a shade darker so small text is readable on white; darker amber, green and red for warnings, success and errors. |
+| D33 | Aurora in light mode | A **lighter aurora**: the same blue → violet → pink order in pale tints, with dark text. A new gradient, not in DESIGN.md. |
+| D34 | Remembering the choice | **In this browser only.** Works before sign-in; no database or API change. Another computer starts dark. |
+| D35 | Next.js "instant navigation" check | The signed-in pages (under `/app`) **opt out** (`export const instant = false` in each page). They show "Loading…" until the browser knows who is signed in, so Next.js can't check them in advance. The notice appeared in the terminal in development only; users saw no difference. |
+
+### Technical notes and what was built (2026-12-19)
+
+- **How it works:** a tiny script in the page's `<head>` reads the saved choice and switches the page to light before anything is drawn, so a light page never flashes dark first (the Next.js guide's own method; no extra library). The `dark` class on the page switches every colour. Switching in one tab updates the site's other open tabs.
+- **Two colours are a shade darker than the preview you picked,** so small text reaches the usual readability minimum (WCAG AA) on the grey page: links and focus blue `#0068d6` (preview `#0070e0`) and error red `#c81e1e` (preview `#dc2626`).
+- **Fixed while doing this (a Phase 1b bug):** the card shadow was replacing the outline drawn around cards. So the faint edge on every card, and the blue outline on the chosen "Start from" card, were hidden in Phase 1b. Both show again, in both themes.
+- **Checked:** lint, type check and production build pass. A scripted headless browser took screenshots of the home, sign-in, interviews, editor, questions, new-interview and settings pages in both themes. It also clicked the button: the theme switched, the choice was saved and survived a reload. Nobody has clicked through by hand yet.

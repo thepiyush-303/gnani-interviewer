@@ -108,7 +108,7 @@ export function NewInterview() {
       <section className="flex flex-col gap-3">
         <h2 className="font-medium">1. Start from</h2>
         <button type="button" onClick={() => setStart({ kind: "jd" })} className="text-left" aria-pressed={start?.kind === "jd"}>
-          <Card className={cn("transition-colors hover:ring-white/25", start?.kind === "jd" && "ring-2 ring-signal")}>
+          <Card className={cn("transition-colors hover:ring-foreground/25", start?.kind === "jd" && "ring-2 ring-signal")}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="size-4 text-signal" /> From a job description
@@ -131,7 +131,7 @@ export function NewInterview() {
               className="text-left"
               aria-pressed={start?.kind === "template" && start.id === t.id}
             >
-              <Card className={cn("h-full transition-colors hover:ring-white/25", start?.kind === "template" && start.id === t.id && "ring-2 ring-signal")}>
+              <Card className={cn("h-full transition-colors hover:ring-foreground/25", start?.kind === "template" && start.id === t.id && "ring-2 ring-signal")}>
                 <CardHeader>
                   <CardTitle className="text-base">{t.title}</CardTitle>
                   <CardDescription>
@@ -143,7 +143,7 @@ export function NewInterview() {
             </button>
           ))}
           <button type="button" onClick={() => setStart({ kind: "blank" })} className="text-left" aria-pressed={start?.kind === "blank"}>
-            <Card className={cn("h-full transition-colors hover:ring-white/25", start?.kind === "blank" && "ring-2 ring-signal")}>
+            <Card className={cn("h-full transition-colors hover:ring-foreground/25", start?.kind === "blank" && "ring-2 ring-signal")}>
               <CardHeader>
                 <CardTitle className="text-base">Blank interview</CardTitle>
                 <CardDescription>Pick competencies and questions yourself, from the library or your own.</CardDescription>

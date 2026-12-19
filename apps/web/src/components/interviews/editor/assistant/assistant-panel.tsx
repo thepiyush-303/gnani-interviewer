@@ -122,7 +122,7 @@ export function AssistantPanel({
   const draftsLeft = status?.mode === "ai" ? status.drafts.left : null;
 
   return (
-    <aside className="flex flex-col gap-5 rounded-[24px] bg-card p-5 shadow-card ring-1 ring-white/10 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+    <aside className="flex flex-col gap-5 rounded-[24px] bg-card p-5 shadow-card ring-1 ring-border lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
       <div className="flex items-center gap-2">
         <Sparkles className="size-4 text-signal" />
         <h2 className="font-semibold tracking-[-0.16px]">Assistant</h2>

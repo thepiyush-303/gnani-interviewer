@@ -124,7 +124,7 @@ function ChangeCard({
   return (
     <li
       className={cn(
-        "flex flex-col gap-2 rounded-xl border border-border bg-white/[0.02] p-3",
+        "flex flex-col gap-2 rounded-xl border border-border bg-foreground/[0.02] p-3",
         decision !== "pending" && "opacity-70",
       )}
     >
@@ -143,7 +143,7 @@ function ChangeCard({
               <dt className="text-muted-foreground">{row.label}</dt>
               <dd className="flex flex-col">
                 {row.before !== undefined && (
-                  <span className={cn(row.after !== undefined && "text-muted-foreground line-through decoration-white/30")}>
+                  <span className={cn(row.after !== undefined && "text-muted-foreground line-through decoration-foreground/30")}>
                     {row.before}
                   </span>
                 )}

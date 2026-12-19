@@ -23,7 +23,7 @@ export function RunProgress({ run }: { run: AssistantRun }) {
   const stages = STAGES[run.kind];
   const current = Math.max(0, stages.indexOf(run.stage ?? ""));
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-white/[0.02] p-4" aria-live="polite">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4" aria-live="polite">
       <ol className="flex flex-col gap-2 text-sm">
         {stages.map((stage, i) => (
           <li
