@@ -1,0 +1,40 @@
+# Layer 2: campus / fresher competencies. decisions.md Q2.
+# Freshers are also assessed on core problem_solving and learning_agility.
+
+- id: fundamentals
+  family: campus_fresher
+  name: Fundamentals
+  definition: Understands the core concepts of their field of study well enough to explain and apply them.
+  skill_tags: [data structures, algorithms, databases, programming]
+  signals:
+    - {id: "FU+1", text: "Explains a core concept accurately in their own words."}
+    - {id: "FU+2", text: "Applies a concept to a simple, concrete example."}
+    - {id: "FU+3", text: "Explains when one approach is preferable to another."}
+    - {id: "FU-1", text: "Recites definitions without being able to apply them."}
+    - {id: "FU-2", text: "Explanation contains basic errors that remain after a follow-up."}
+  insufficient_evidence: No fundamentals question was reached, or key answers were unclear in the audio.
+  anchors:
+    entry:
+      below_bar: Cannot explain the core concept, or the explanation has basic errors that remain after a hint.
+      partially_meets: Recites a correct definition but cannot apply it to an example.
+      meets: Explains the concept accurately in their own words and applies it to a simple example.
+      exceeds: Everything in meets, plus explains when the concept is the right choice compared with an alternative.
+
+- id: project_depth
+  family: campus_fresher
+  name: Project depth
+  definition: Describes a project they worked on, including their own contribution, the decisions they made and what they learned.
+  signals:
+    - {id: "PD+1", text: "Clearly separates their own contribution from the team's."}
+    - {id: "PD+2", text: "Explains a design or technical decision they made and why."}
+    - {id: "PD+3", text: "Describes a problem they hit and how they solved it."}
+    - {id: "PD+4", text: "States what they would do differently next time."}
+    - {id: "PD-1", text: "Describes the project only at the level of what it does."}
+    - {id: "PD-2", text: "Cannot explain parts of the project they claim to have built."}
+  insufficient_evidence: No project question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Describes only what the project does, and cannot explain their own part in it after a follow-up.
+      partially_meets: Explains their own part, but decisions are described without reasons.
+      meets: Explains their own contribution, a decision they made and why, and a problem they solved.
+      exceeds: Everything in meets, plus reflects on what they would change and explains the trade-off involved.

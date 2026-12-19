@@ -1,0 +1,30 @@
+# Screening questions: eligibility facts, never scored (decisions.md Q2).
+# flag_if raises a knock-out *flag* for a human; nothing is auto-rejected.
+
+- id: notice_period
+  text: What is your notice period at your current job?
+  answer_type: enum
+  options: ["Available immediately", "Up to 30 days", "31 to 60 days", "More than 60 days"]
+
+- id: work_location
+  text: Can you work from the location listed for this role?
+  answer_type: boolean
+  flag_if: ["false"]
+
+- id: relocation
+  text: Are you open to relocating for this role if needed?
+  answer_type: boolean
+
+- id: shift_availability
+  text: Which shifts can you work?
+  answer_type: enum
+  options: ["Day shifts only", "Day or evening shifts", "Any shift, including nights"]
+
+- id: work_authorisation
+  text: Are you legally authorised to work in the country where this job is based?
+  answer_type: boolean
+  flag_if: ["false"]
+
+- id: expected_compensation
+  text: What is your expected annual compensation for this role?
+  answer_type: text

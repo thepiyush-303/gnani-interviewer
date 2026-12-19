@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from interviewer_api.db import make_engine, make_sessionmaker
+from interviewer_api.routes import health, library, plans
+from interviewer_api.settings import ApiSettings
+
+
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    settings = settings or ApiSettings()
+    # Creating the engine does not connect; the first query does.
+    engine = make_engine(settings.database_url_app)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await engine.dispose()
+
+    app = FastAPI(
+        title="AI Interviewer API",
+        version="0.1.0",
+        lifespan=lifespan,
+        # One schema per model in OpenAPI, so the TypeScript types have one InterviewPlan.
+        separate_input_output_schemas=False,
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessions = make_sessionmaker(engine)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["content-type"],
+    )
+    app.include_router(health.router)
+    app.include_router(library.router)
+    app.include_router(plans.router)
+    return app
+
+
+app = create_app()

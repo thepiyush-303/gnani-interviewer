@@ -1,0 +1,177 @@
+# Layer 1: core competencies (any role). decisions.md Q2.
+# status: draft = authored, not yet reviewed by a recruiter or I/O psychologist.
+# Anchors are written per level band: entry (sde1, support_l1, fresher),
+# mid (sde2, support_l2) and senior (sde3).
+
+- id: problem_solving
+  family: core
+  name: Problem solving
+  definition: Breaks an ambiguous problem into parts, reasons through options, makes a choice and explains why.
+  signals:
+    - {id: "PS+1", text: "States assumptions or clarifies the problem before solving it."}
+    - {id: "PS+2", text: "Considers at least two options and compares them."}
+    - {id: "PS+3", text: "Explains the reasoning behind the chosen approach, including trade-offs."}
+    - {id: "PS+4", text: "Checks or validates the result, or describes how they would."}
+    - {id: "PS-1", text: "Jumps to an answer without any stated reasoning."}
+    - {id: "PS-2", text: "Cannot explain why the chosen approach works when asked."}
+  insufficient_evidence: The problem-solving question was not reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Gives an answer with no visible reasoning, or cannot break the problem down even after a hint.
+      partially_meets: Breaks the problem into parts and reaches an approach, but the reasoning has gaps and alternatives are not considered.
+      meets: States assumptions, works through the problem step by step, picks an approach and explains why it should work.
+      exceeds: Everything in meets, plus compares two approaches, names a trade-off and says how they would check the result.
+    mid:
+      below_bar: Offers a solution without reasoning, or the reasoning does not hold together when probed.
+      partially_meets: Reasons through one approach clearly but does not compare options or address what could go wrong.
+      meets: Clarifies the problem, compares at least two options, explains the trade-off behind the choice and checks the result.
+      exceeds: Everything in meets, plus anticipates edge cases or failure modes unprompted and adjusts the approach when given new constraints.
+    senior:
+      below_bar: Reasoning stays at the surface, or the candidate cannot justify the approach when challenged.
+      partially_meets: Solves the stated problem with clear reasoning but does not question the framing or consider wider impact.
+      meets: Questions the framing, weighs several options against explicit criteria, explains trade-offs and defines how success would be measured.
+      exceeds: Everything in meets, plus reframes the problem into a simpler or higher-impact version and explains risks and mitigations for the chosen path.
+
+- id: ownership
+  family: core
+  name: Ownership
+  definition: Takes responsibility for outcomes beyond the assigned task, drives problems to resolution, owns mistakes and follows through.
+  signals:
+    - {id: "OW+1", text: "Describes a specific situation with their own first-person actions."}
+    - {id: "OW+2", text: "Took initiative beyond their assigned scope."}
+    - {id: "OW+3", text: "Drove the work to a verifiable outcome."}
+    - {id: "OW+4", text: "Owned a mistake and changed something to prevent it recurring."}
+    - {id: "OW-1", text: "Describes only team actions; their own role stays unclear after a follow-up."}
+    - {id: "OW-2", text: "Blames others or circumstances without describing their own learning."}
+    - {id: "OW-3", text: "Gives a hypothetical when asked for a real example."}
+  insufficient_evidence: No ownership question was reached, or the answer was lost to technical problems or unclear audio.
+  anchors:
+    entry:
+      below_bar: No concrete example, or describes only what the team did even after a follow-up question.
+      partially_meets: Concrete example with their own actions on an assigned task, but the outcome or follow-through is vague.
+      meets: Concrete example where they finished what they owned, describing their own actions and a clear outcome.
+      exceeds: Everything in meets, plus took on something beyond their assigned task or owned a mistake and described what they changed.
+    mid:
+      below_bar: No concrete example, describes only team actions after probing, or deflects responsibility.
+      partially_meets: Concrete example with their own actions, but within assigned scope, with a vague outcome and little follow-through.
+      meets: Concrete example showing initiative beyond scope, a verifiable outcome and a described follow-up.
+      exceeds: Everything in meets, plus systemic follow-through, such as changing a process or tool so the problem cannot recur.
+    senior:
+      below_bar: Examples are vague, team-only, or shift responsibility to others.
+      partially_meets: Owns outcomes within their own team's scope but does not describe driving work across boundaries or preventing recurrence.
+      meets: Drove an outcome across team boundaries, describing their own decisions and a verifiable result, and owned any mistakes openly.
+      exceeds: Everything in meets, plus changed how the wider organisation works, such as a process, standard or tool, with a stated impact.
+
+- id: collaboration
+  family: core
+  name: Collaboration
+  definition: Works with others, including through disagreement, to reach a shared outcome.
+  signals:
+    - {id: "CO+1", text: "Describes a specific disagreement or dependency and how it was handled."}
+    - {id: "CO+2", text: "Adapted their approach to the other person's needs or constraints."}
+    - {id: "CO+3", text: "Reached an outcome the people involved could commit to."}
+    - {id: "CO+4", text: "Credits others' contributions specifically."}
+    - {id: "CO-1", text: "Avoids the conflict entirely or escalates without trying to resolve it."}
+    - {id: "CO-2", text: "Describes working around people rather than with them."}
+  insufficient_evidence: No collaboration question was reached, or the example given did not involve other people.
+  anchors:
+    entry:
+      below_bar: No example of working with others, or describes conflict only as other people's fault.
+      partially_meets: Describes working with others on a shared task, but not how differences were handled.
+      meets: Describes a specific disagreement or dependency, what they did to understand the other side, and the shared outcome.
+      exceeds: Everything in meets, plus adapted their own approach and explains what they learned about working with others.
+    mid:
+      below_bar: Avoids or escalates disagreements without trying to resolve them, or blames others.
+      partially_meets: Resolves a disagreement but mainly by giving in or by escalating, with little shared understanding.
+      meets: Explains the other person's position, the steps taken to reach agreement and an outcome both sides committed to.
+      exceeds: Everything in meets, plus improved the working relationship or process so similar disagreements were easier later.
+    senior:
+      below_bar: Describes influencing only through authority or escalation, or cannot give a cross-team example.
+      partially_meets: Resolves disagreements within their own team, but cross-team examples lack detail about how alignment was reached.
+      meets: Aligned several teams or stakeholders with differing goals, describing how they built agreement and the result.
+      exceeds: Everything in meets, plus created a lasting mechanism, such as a forum or agreement, that helped teams work together beyond this case.
+
+- id: learning_agility
+  family: core
+  name: Learning agility
+  definition: Learns new things quickly and applies the lessons, including lessons from failure.
+  signals:
+    - {id: "LA+1", text: "Names a specific thing they learned and how they learned it."}
+    - {id: "LA+2", text: "Applied the new knowledge to real work and describes the result."}
+    - {id: "LA+3", text: "Reflects on a failure and states what they now do differently."}
+    - {id: "LA-1", text: "Claims to learn fast without a concrete example."}
+    - {id: "LA-2", text: "Cannot say what they would do differently after a setback."}
+  insufficient_evidence: No learning question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: No concrete example of learning something new, only general claims about being a fast learner.
+      partially_meets: Names something they learned and how they learned it, but not how it was applied.
+      meets: Describes a specific skill they learned, the method they used and how they applied it to a task or project.
+      exceeds: Everything in meets, plus describes a setback while learning and what they changed in their approach as a result.
+    mid:
+      below_bar: Gives only general statements, or cannot describe what changed after a setback.
+      partially_meets: Learned something relevant and applied it, but reflection on what worked or failed is shallow.
+      meets: Learned something new under real constraints, applied it to deliver a result and states what they would do differently.
+      exceeds: Everything in meets, plus shared the learning with others or changed a team practice because of it.
+    senior:
+      below_bar: Examples of learning are dated or generic, with no reflection on their own mistakes.
+      partially_meets: Describes learning new areas but not how they chose what to learn or how it changed their decisions.
+      meets: Describes deliberately learning an unfamiliar area to make a decision, how they validated what they learned and the outcome.
+      exceeds: Everything in meets, plus built learning into how their team works, such as reviews or shared write-ups, with a visible effect.
+
+- id: communication
+  family: core
+  name: Communication (content)
+  definition: Answers are clear, structured and relevant in content. Judged only on what is said, never on how the candidate sounds.
+  signals:
+    - {id: "CM+1", text: "Answers the question that was asked."}
+    - {id: "CM+2", text: "Structures the answer, for example situation, action and result."}
+    - {id: "CM+3", text: "Uses concrete examples or numbers to support points."}
+    - {id: "CM+4", text: "Checks understanding or adapts the explanation when asked to clarify."}
+    - {id: "CM-1", text: "Drifts off-topic and does not return to the question."}
+    - {id: "CM-2", text: "Never reaches a clear point, even after a clarifying question."}
+  insufficient_evidence: Too little of the interview was completed to judge how clearly answers were structured.
+  anchors:
+    entry:
+      below_bar: Answers rarely address the question asked, even after it is repeated or rephrased.
+      partially_meets: Answers address the question but are hard to follow, with the main point arriving late or not at all.
+      meets: Answers address the question in a clear order, such as what happened, what they did and the result.
+      exceeds: Everything in meets, plus uses concrete examples or numbers and adapts the explanation when asked to clarify.
+    mid:
+      below_bar: Answers often miss the question or lose the thread, and clarifying questions do not help.
+      partially_meets: Answers are relevant but loosely structured, so the key decision or result is unclear.
+      meets: Answers lead with the point, follow a clear structure and support claims with specifics.
+      exceeds: Everything in meets, plus tailors the level of detail to the question and summarises trade-offs in a sentence or two.
+    senior:
+      below_bar: Explanations stay vague or lose the main point, even on topics the candidate knows well.
+      partially_meets: Explains clearly at one level of detail but cannot move between summary and detail when asked.
+      meets: Moves between a short summary and supporting detail on request, and frames answers around decisions and impact.
+      exceeds: Everything in meets, plus makes complex topics easy to follow for a non-specialist listener without losing accuracy.
+
+- id: customer_focus
+  family: core
+  name: Customer focus
+  definition: Grounds decisions in the needs of customers or users.
+  signals:
+    - {id: "CF+1", text: "Names who the user or customer was and what they needed."}
+    - {id: "CF+2", text: "Used feedback or data from users to shape a decision."}
+    - {id: "CF+3", text: "Describes the impact on users of what they did."}
+    - {id: "CF-1", text: "Describes work with no reference to who benefits."}
+    - {id: "CF-2", text: "Treats customer requests only as interruptions to their own work."}
+  insufficient_evidence: No customer or user question was reached, or the example had no user involved.
+  anchors:
+    entry:
+      below_bar: Describes their work without any reference to who it was for or why it mattered to them.
+      partially_meets: Mentions the customer or user, but decisions are explained only in terms of instructions they were given.
+      meets: Names the user or customer, what they needed, and how that need shaped what the candidate did.
+      exceeds: Everything in meets, plus sought out feedback from users and changed something because of it.
+    mid:
+      below_bar: Decisions are explained only in technical or internal terms, with no link to user needs.
+      partially_meets: Links work to user needs in general terms, without evidence such as feedback or data.
+      meets: Uses feedback or data from users to shape a decision and describes the effect on them.
+      exceeds: Everything in meets, plus anticipated a user need before it was requested and measured the result.
+    senior:
+      below_bar: Treats user needs as someone else's concern, or cannot name the users affected by their decisions.
+      partially_meets: Considers user impact for their own area but not across the wider product or service.
+      meets: Balances the needs of different user groups in a decision, explaining the trade-off and the measured outcome.
+      exceeds: Everything in meets, plus changed team priorities or practices so user needs are considered earlier.

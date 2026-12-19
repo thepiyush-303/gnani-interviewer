@@ -1,0 +1,118 @@
+# Layer 2: customer support competencies. decisions.md Q2.
+
+- id: troubleshooting_method
+  family: customer_support
+  name: Troubleshooting method
+  definition: Diagnoses a customer's problem step by step using questions, checks and available information.
+  signals:
+    - {id: "TS+1", text: "Asks the customer targeted questions to understand the problem."}
+    - {id: "TS+2", text: "Checks the simplest likely causes first."}
+    - {id: "TS+3", text: "Uses available tools or records, such as account history or a knowledge base."}
+    - {id: "TS+4", text: "Confirms with the customer that the problem is solved."}
+    - {id: "TS-1", text: "Jumps to a fix without understanding the problem."}
+    - {id: "TS-2", text: "Escalates without trying any diagnosis."}
+  insufficient_evidence: No troubleshooting question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Jumps to a fix or escalation without asking questions or checking anything.
+      partially_meets: Asks some questions, but the order of checks is unclear and the outcome is not confirmed.
+      meets: Asks targeted questions, checks the likely causes in a sensible order and confirms the fix with the customer.
+      exceeds: Everything in meets, plus uses records or a knowledge base and explains how they would document the case.
+    mid:
+      below_bar: Diagnosis is unstructured, or depends on escalating to others for routine problems.
+      partially_meets: Diagnoses routine problems methodically but struggles to describe handling an unfamiliar one.
+      meets: Handles an unfamiliar problem by forming and testing likely causes, using tools and records, and confirms resolution.
+      exceeds: Everything in meets, plus spotted a recurring pattern across cases and raised it so the root cause was fixed.
+
+- id: deescalation_approach
+  family: customer_support
+  name: De-escalation approach
+  definition: Handles an upset customer by acknowledging the problem, staying factual and moving toward a solution. Judged on what the candidate would say and do, never on the sound of their voice.
+  signals:
+    - {id: "DE+1", text: "Acknowledges the customer's problem before explaining."}
+    - {id: "DE+2", text: "Takes responsibility for next steps instead of blaming policy or others."}
+    - {id: "DE+3", text: "Offers a concrete next step or options."}
+    - {id: "DE+4", text: "Sets clear expectations about what will happen and when."}
+    - {id: "DE-1", text: "Argues with the customer or repeats policy without offering a way forward."}
+    - {id: "DE-2", text: "Makes promises they cannot keep to end the conversation."}
+  insufficient_evidence: No de-escalation question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Describes arguing, repeating policy or ending the conversation without a way forward.
+      partially_meets: Acknowledges the customer's problem, but the next step is vague or depends entirely on others.
+      meets: Acknowledges the problem, explains what they will do next and sets a clear expectation for the customer.
+      exceeds: Everything in meets, plus offers options within policy and describes following up to confirm the outcome.
+    mid:
+      below_bar: Relies on escalating, or on promises that cannot be kept, to calm the customer.
+      partially_meets: Calms the conversation but does not reach a concrete resolution or expectation.
+      meets: Turns a difficult conversation into an agreed plan with clear next steps, and keeps any commitments realistic.
+      exceeds: Everything in meets, plus explains how they used the case to prevent similar complaints or to coach others.
+
+- id: process_adherence
+  family: customer_support
+  name: Process adherence
+  definition: Follows required processes and policies accurately, and knows when and how to raise an exception.
+  signals:
+    - {id: "PA+1", text: "Describes following a defined process step by step."}
+    - {id: "PA+2", text: "Explains why a process step exists."}
+    - {id: "PA+3", text: "Raises exceptions through the proper channel instead of bending rules."}
+    - {id: "PA-1", text: "Skips required steps to save time."}
+    - {id: "PA-2", text: "Cannot describe how they would handle a case the process does not cover."}
+  insufficient_evidence: No process question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Describes skipping required steps, or cannot describe any process they followed.
+      partially_meets: Follows the process when it is clear, but has no approach for cases it does not cover.
+      meets: Follows the process accurately, explains why a key step matters and raises exceptions to the right person.
+      exceeds: Everything in meets, plus suggested an improvement to a process through the proper channel.
+    mid:
+      below_bar: Bends rules to resolve cases faster, or escalates every exception without judgement.
+      partially_meets: Follows processes reliably, but handling of exceptions depends on instructions from others.
+      meets: Handles exceptions with sound judgement within policy, documents them and escalates when needed.
+      exceeds: Everything in meets, plus identified a gap in a process and helped change it, with a described result.
+
+- id: explanation_clarity
+  family: customer_support
+  name: Explanation clarity
+  definition: Explains steps, policies or technical details so a customer can understand and act on them.
+  signals:
+    - {id: "EC+1", text: "Breaks instructions into clear steps."}
+    - {id: "EC+2", text: "Avoids internal jargon or explains it."}
+    - {id: "EC+3", text: "Checks that the customer understood."}
+    - {id: "EC-1", text: "Uses internal terms the customer would not know."}
+    - {id: "EC-2", text: "Gives instructions in an order that would confuse the customer."}
+  insufficient_evidence: No explanation question was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: The explanation would leave a customer confused, with jargon or steps out of order.
+      partially_meets: The explanation is understandable but long, or skips a step the customer needs.
+      meets: Explains in clear steps, in plain words, and checks that the customer understood.
+      exceeds: Everything in meets, plus adapts the explanation when the customer is confused, for example by using an example.
+    mid:
+      below_bar: Explanations rely on internal terms or leave the customer unsure what to do next.
+      partially_meets: Explains routine topics clearly but struggles with complex policies or technical details.
+      meets: Explains a complex policy or technical detail in plain steps and confirms the customer can act on it.
+      exceeds: Everything in meets, plus describes creating or improving help content that reduced repeat questions.
+
+- id: resolution_ownership
+  family: customer_support
+  name: Resolution ownership
+  definition: Takes responsibility for a customer's issue until it is resolved, including follow-up.
+  signals:
+    - {id: "RO+1", text: "Keeps ownership of the case instead of passing it on."}
+    - {id: "RO+2", text: "Follows up with the customer or with other teams proactively."}
+    - {id: "RO+3", text: "Confirms the issue is fully resolved before closing it."}
+    - {id: "RO-1", text: "Closes or hands off the case without confirming resolution."}
+    - {id: "RO-2", text: "Blames other teams for delays without taking action."}
+  insufficient_evidence: No question on owning a case was reached, or the answer was lost to technical problems.
+  anchors:
+    entry:
+      below_bar: Hands cases off or closes them without checking that the customer's issue was resolved.
+      partially_meets: Keeps the case while it is simple, but relies on others to follow up when it gets complex.
+      meets: Keeps ownership of a case, follows up with the customer and other teams, and confirms resolution.
+      exceeds: Everything in meets, plus went beyond the immediate issue to fix a related problem for the customer.
+    mid:
+      below_bar: Treats cases as handed off once escalated, or blames other teams for delays.
+      partially_meets: Owns their own cases fully, but describes no action to remove recurring blockers.
+      meets: Drives a complex case across teams to resolution, keeping the customer informed throughout.
+      exceeds: Everything in meets, plus fixed a recurring blocker between teams so future cases resolved faster.

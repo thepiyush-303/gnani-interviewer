@@ -1,0 +1,151 @@
+# Question bank: customer support. decisions.md Q3.
+
+- id: ts_cannot_log_in
+  competency_ids: [troubleshooting_method]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: A customer says they cannot log in to their account. Walk me through how you would help them.
+  variants:
+    - A customer says the app keeps showing an error when they try to sign in. How would you help them?
+  probes:
+    - type: specificity
+      text: What questions would you ask first?
+    - type: reasoning
+      text: What would you check if the password reset does not work?
+    - type: outcome
+      text: How would you confirm the issue is solved?
+  expected_signals: ["TS+1", "TS+2", "TS+3", "TS+4"]
+
+- id: ts_unfamiliar_problem
+  competency_ids: [troubleshooting_method]
+  type: behavioural
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: Tell me about a time you helped someone with a problem you had never seen before. How did you work it out?
+  variants:
+    - Describe a time someone came to you with an issue you did not know how to fix. What did you do?
+  probes:
+    - type: specificity
+      text: Where did you look for information?
+    - type: outcome
+      text: What was the result for them?
+  expected_signals: ["TS+1", "TS+3", "TS+4"]
+
+- id: de_late_order
+  competency_ids: [deescalation_approach]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: A customer is upset because their order arrived late for the second time. What would you say to them?
+  variants:
+    - A customer calls, upset that a refund promised last week has still not arrived. How would you respond?
+  probes:
+    - type: specificity
+      text: What would you offer if they ask for a full refund you cannot give?
+    - type: follow_through
+      text: What would you do after the call?
+  expected_signals: ["DE+1", "DE+2", "DE+3", "DE+4"]
+
+- id: de_frustrated_person
+  competency_ids: [deescalation_approach]
+  type: behavioural
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: Tell me about a time you dealt with someone who was frustrated with you or your service. What did you do?
+  variants:
+    - Describe a conversation with an unhappy customer or colleague that you turned around. How did you do it?
+  probes:
+    - type: ownership
+      text: What did you do yourself to move things forward?
+    - type: outcome
+      text: How did it end?
+  expected_signals: ["DE+1", "DE+2", "DE+3"]
+
+- id: pa_skip_check
+  competency_ids: [process_adherence]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 180
+  text: A customer asks you to skip an identity check because they are in a hurry. What would you do?
+  variants:
+    - A customer asks you to bend a verification rule just this once. How would you respond?
+  probes:
+    - type: reasoning
+      text: Why does that check exist?
+    - type: specificity
+      text: How would you explain your decision to the customer?
+  expected_signals: ["PA+1", "PA+2", "PA+3"]
+
+- id: pa_not_covered
+  competency_ids: [process_adherence]
+  type: behavioural
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: Tell me about a time you faced a situation your instructions or process did not cover. How did you handle it?
+  variants:
+    - Describe a case where the usual rules did not fit. What did you do?
+  probes:
+    - type: specificity
+      text: Who did you involve, and how?
+    - type: follow_through
+      text: What happened to the process afterwards?
+  expected_signals: ["PA+2", "PA+3"]
+
+- id: ec_update_payment_card
+  competency_ids: [explanation_clarity]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: How would you explain to a customer, over the phone, how to update the payment card on their account?
+  variants:
+    - How would you talk a customer through changing their delivery address in the app, over the phone?
+  probes:
+    - type: clarify
+      text: What would you do if they got lost halfway?
+    - type: specificity
+      text: How would you check they had finished correctly?
+  expected_signals: ["EC+1", "EC+2", "EC+3"]
+
+- id: ec_confusing_policy
+  competency_ids: [explanation_clarity]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 180
+  text: How would you explain a refund policy to a customer who finds it confusing?
+  variants:
+    - How would you explain a cancellation fee to a customer who does not understand why they were charged?
+  probes:
+    - type: scaffold
+      text: Could you give an example of the exact words you would use?
+    - type: clarify
+      text: How would you check they understood?
+  expected_signals: ["EC+1", "EC+2", "EC+3"]
+
+- id: ro_other_team
+  competency_ids: [resolution_ownership]
+  type: behavioural
+  bands: [entry, mid]
+  default_time_alloc_s: 240
+  text: Tell me about a time a customer's problem needed help from another team. How did you make sure it was resolved?
+  variants:
+    - Describe a case you could not fix on your own. How did you see it through to the end?
+  probes:
+    - type: ownership
+      text: What did you do while the other team was working on it?
+    - type: outcome
+      text: How did you confirm the result with the customer?
+  expected_signals: ["RO+1", "RO+2", "RO+3"]
+
+- id: ro_stuck_case
+  competency_ids: [resolution_ownership]
+  type: situational
+  bands: [entry, mid]
+  default_time_alloc_s: 180
+  text: A case you own has been waiting on another team for a week. What would you do?
+  variants:
+    - A customer's issue has been stuck with a different department for days. How would you handle it?
+  probes:
+    - type: follow_through
+      text: What would you tell the customer in the meantime?
+  expected_signals: ["RO+1", "RO+2"]

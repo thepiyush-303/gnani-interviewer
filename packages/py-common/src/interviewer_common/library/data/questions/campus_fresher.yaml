@@ -1,0 +1,65 @@
+# Question bank: campus / freshers. decisions.md Q3.
+
+- id: fu_concept_apply
+  competency_ids: [fundamentals]
+  type: technical_verbal
+  bands: [entry]
+  default_time_alloc_s: 270
+  text: Pick a core concept from your studies, such as a data structure or a database idea. Explain it and give an example of where you would use it.
+  variants:
+    - Choose a topic from your coursework that you know well. Explain it and where it is useful in practice.
+  probes:
+    - type: reasoning
+      text: When would a different approach be a better choice?
+    - type: scaffold
+      text: Let's take a small case. How would it work with five items?
+    - type: specificity
+      text: What goes wrong if it is used in the wrong place?
+  expected_signals: ["FU+1", "FU+2", "FU+3"]
+
+- id: fu_array_vs_list
+  competency_ids: [fundamentals]
+  type: technical_verbal
+  bands: [entry]
+  default_time_alloc_s: 240
+  text: What is the difference between an array and a linked list, and when would you choose each?
+  variants:
+    - How does a hash table differ from a sorted list, and when would you use each?
+  probes:
+    - type: reasoning
+      text: Why is one faster in that case?
+    - type: scaffold
+      text: Think about adding an item to the middle. What happens in each?
+  expected_signals: ["FU+1", "FU+2", "FU+3"]
+
+- id: pd_project_walkthrough
+  competency_ids: [project_depth]
+  type: project_deep_dive
+  bands: [entry]
+  default_time_alloc_s: 270
+  text: Tell me about a project from college or an internship that you are proud of. What part did you build yourself?
+  variants:
+    - Describe a project you worked on during your studies or an internship. What was your own contribution?
+  probes:
+    - type: ownership
+      text: Which parts did your teammates build?
+    - type: reasoning
+      text: Why did you build it that way?
+    - type: follow_through
+      text: What would you change if you did it again?
+  expected_signals: ["PD+1", "PD+2", "PD+3", "PD+4"]
+
+- id: pd_problem_hit
+  competency_ids: [project_depth]
+  type: behavioural
+  bands: [entry]
+  default_time_alloc_s: 240
+  text: Tell me about a technical problem you hit during a project and how you solved it.
+  variants:
+    - Describe something that stopped working in one of your projects. How did you get past it?
+  probes:
+    - type: specificity
+      text: What did you try first?
+    - type: outcome
+      text: How did you know your fix worked?
+  expected_signals: ["PD+3", "PD+2"]
