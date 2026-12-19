@@ -23,6 +23,10 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q8 | What is the architecture and data flow so far, why Python, and what is the Docker file for? | Website → API → shared core → database; Python for the brief and the AI and voice tools; the compose file is for later phases (untested) | Answered (2026-12-19) |
 | Q9 | Is my understanding right, and how does the plan checker verify questions? | Yes, plus the missing steps (publish, invite, consent, interview, scoring, human review). The checker is 3 rule layers: shape check, plan rules, question linter | Answered (2026-12-19) |
 | Q10 | What are all these folders and files? | 4 product folders, 3 supporting folders, and tool caches that are rebuilt automatically | Answered (2026-12-19) |
+| Q11 | Is the API only for the library? Why YAML? Does the checker check fit to the role? | The API is the backend for the whole product; YAML is for shared, reviewed starter content; the checker covers fairness, links and time but not yet relevance (AI reviewer in Phase 1) | Answered (2026-12-19) |
+| Q12 | How is scoring done while building the plan, and what is in the library? | No scoring yet: the plan holds the marking scheme (signals, anchors, weights); scores come after the interview, per competency; the library has 18 competencies and 36 questions for 3 role families | Answered (2026-12-19) |
+| Q13 | What is ts-client and why keep Python and TypeScript in sync? | Generated TypeScript copy of the Python plan definitions plus a typed API helper, so the website can't drift from the backend | Answered (2026-12-19) |
+| Q14 | What do the ID formats, signals, "no unknown fields" and library checks mean? Library and template structure? | ID and signal rules, typo rejection, two rounds of library checks, and field-by-field structure of competencies, questions, screening and templates | Answered (2026-12-19) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -1189,3 +1193,529 @@ All of these are ignored by git and rebuilt automatically. Deleting them is harm
 | `__pycache__/` (in many folders) | Python | Pre-compiled Python files, so programs start faster | Rebuilt automatically |
 | `.gen-check/` | `make check-gen` | Scratch copies used to compare generated files | Recreated on the next run |
 | `apps/web/tsconfig.tsbuildinfo`, `next-env.d.ts` | TypeScript and Next.js | Bookkeeping files | Recreated automatically |
+
+---
+
+## Q11. Is the FastAPI server only there to read the library? Why YAML files? Does the checker check that questions fit the role?
+
+### Short answer
+
+- **No, the server isn't just for the library.** It is the single backend for the whole product. The library and the checker are simply the first two jobs it does. Logins, saving plans, invites, scheduling, the voice interviewer and scoring all go through it later.
+- **YAML is used because the library is content written by people, not customer data.** It is the same for every company, changes rarely, and should be reviewed like code.
+- **Yes, the same server fetches questions and checks them,** but the checker doesn't care where a question came from.
+- **The checker does not yet check whether a question actually fits the role.** It checks fairness, structure, links and time. An off-topic question like "What is your favourite movie?" passes today, as tested below.
+
+### 1. Why a separate Python server at all?
+
+Think of the product as a restaurant:
+
+| Part | Restaurant equivalent | What it does |
+| --- | --- | --- |
+| Website (Next.js, `apps/web`) | The dining room and waiters | Shows screens, takes what the recruiter or candidate types |
+| API server (FastAPI, `services/api`) | The kitchen | Does the real work: applies the rules, reads and writes the database |
+| Shared core (`packages/py-common`) | The recipe book | The rules themselves: what a valid plan is, the linter, the library, encryption |
+| Database (Postgres) | The store room | Keeps everything that must be remembered |
+
+Why the kitchen is separate from the dining room:
+
+- **Rules must live in one place.** The voice interviewer and the scorer will also be Python programs. They must use exactly the same plan rules as the website. If the rules lived inside the website, we would need a second copy in Python, and the two copies would slowly drift apart.
+- **The browser can't be trusted.** Anything running in a browser can be changed by the person using it. The final "is this plan allowed?" decision must happen on a server we control.
+- **It scales separately.** On interview day, 10,000 voice sessions put load on the backend, not on the recruiter website. Separate servers can grow separately.
+
+What the server does **today** (Stage 0):
+
+| Endpoint | Job |
+| --- | --- |
+| `GET /healthz`, `GET /readyz` | "Am I running?" and "Can I reach the database?" |
+| `GET /v1/library/templates`, `/competencies`, `/questions` | Reads the starter library |
+| `GET /v1/schema/interview-plan` | Gives out the plan's official format |
+| `POST /v1/interview-plans/from-template` | Turns a template into a full, editable plan |
+| `POST /v1/interview-plans/validate` | Runs the plan checker and returns the list of problems |
+
+What it will do **next** (Phase 1 onward): recruiter login, saving draft plans, publishing versions, the AI assistant, invites, consent, scheduling, starting voice sessions, scoring and the review screen.
+
+A small detail: the library is **not** read from disk on every request. It is read once, checked once, and kept in memory. After that, every library request is served from memory.
+
+### 2. Why YAML text files instead of the database?
+
+| Question | Answer |
+| --- | --- |
+| Who writes the library? | Our team, and later an industrial-organisational (I/O) psychologist, the specialist who designs fair job assessments. Not customers. |
+| Does it differ per company? | No. Every company starts from the same starter library. |
+| How often does it change? | Rarely, and every change should be reviewed by a second person. |
+| Must old versions be traceable? | Yes. If a question changes, we must know which plans used the old wording. |
+
+Text files in git fit this exactly:
+
+- **Readable and reviewable:** a reviewer sees "this anchor sentence changed from X to Y" as a normal code review.
+- **Full history for free:** git records who changed what, when and why.
+- **Comments allowed:** YAML lets authors leave notes (for example, why a question is worded a certain way). JSON doesn't allow comments.
+- **Checked automatically:** every change is loaded and checked by the tests (see Q14). A broken library can't be merged.
+- **Shipped with the code:** the library version always matches the code that reads it. There is no "database has the new library, code is old" mismatch.
+
+What goes in the **database** instead:
+
+- **Each company's own plans:** once a recruiter picks a template and edits it, the result is that company's own plan. It goes in the `interviews` table (draft) and the `interview_versions` table (published, never changed).
+- **Recruiters' own questions:** stored inside those plans.
+
+So: **YAML = the shared starter content. Database = each company's own copy and changes.**
+
+Later we may build an admin screen for editing the library. At that point the library could move into the database, with the YAML files used to fill it at first. That isn't needed yet.
+
+### 3. Fetching, then verifying: same server?
+
+Yes. The full flow, today and planned:
+
+```
+Recruiter                Website                  API server
+   |  "start from the backend template"  ---->  GET /v1/library/templates
+   |                                      ---->  POST /v1/interview-plans/from-template
+   |  <---- full plan: competencies, questions, rubric, timing
+   |  edits: changes a weight, rewrites a question, adds their own question
+   |                                      ---->  POST /v1/interview-plans/validate
+   |  <---- list of problems (errors block publishing, warnings need a tick)
+   |  fixes problems, checks again ... then publishes (Phase 1)
+```
+
+The checker sees **the whole plan**, every time. Library questions, AI-suggested questions and the recruiter's own questions all go through the same checks. The `source` field only records where a question came from, so we can report on it later.
+
+### 4. Does the checker check questions against the role?
+
+You asked whether it checks fit to the role, or only fairness, emotions and relevance. Here is exactly what it checks today:
+
+| Check | Is it role-specific? | Example of what it catches |
+| --- | --- | --- |
+| Level belongs to the role family | Yes | A customer-support plan with level `sde2` → error `level_family_mismatch` |
+| Every competency states why it matters for the job (`job_relatedness`) | Partly. The text must exist, but nobody checks it is true | A competency with no reason given → rejected (422) |
+| Banned competencies | No, the same for every role | A competency called "Culture fit" or "Personality" → error `banned_competency` |
+| Each question points to 1–2 of **this plan's** competencies | Yes, linked to the plan | A question pointing to `system_design` when the plan doesn't have it → error |
+| A question's expected signals belong to its competencies | Yes, linked to the plan | A technical-depth question expecting `TD+9` (doesn't exist) → error `unknown_signal` |
+| Every competency has at least one must-cover question | Yes, linked to the plan | `debugging` is in the plan but nothing asks about it → error |
+| The interview fits the time | Yes, uses the plan's duration | 30 minutes of questions in a 25-minute interview → error |
+| Protected topics (age, religion, caste, marriage, health and so on) | No, the same for every role | "How old are you?" → error `protected_topic` |
+| Wording (two questions in one, too long, leading, lists or code read aloud) | No, the same for every role | "Do you agree that testing is important?" → leading-question warning |
+
+**Emotions:** there is no check on the *question text* for emotional content. "No emotions" is enforced in two other places:
+
+- **Competencies:** you can't score emotion, personality or culture fit (the banned-competency check).
+- **Scoring:** the built-in "do not consider" list tells the future scorer to ignore accent, grammar, filler words, answer length, tone of voice, pace and nervousness.
+
+**Relevance (the honest gap).** I tested this on the real code:
+- I took the backend template.
+- I replaced the technical-depth question with "What is your favourite movie and why do you like it?".
+- I ran the checker. **Result: zero issues.**
+
+The checker only knows that the question is *linked* to technical depth. It can't read the sentence and understand that it has nothing to do with technical depth. Rule-based checks match patterns. They don't understand meaning.
+
+**How we close this gap (planned for Phase 1):** an AI reviewer step on top of the rules. For each question it will:
+1. Read the question, its competency's definition and signals, and the role (and the job description, once we have it).
+2. Answer: "Would a good answer to this question show the signals of this competency?"
+3. If not, add a **warning** such as "This question doesn't seem to test technical depth", with a reason.
+
+A person still decides. The AI only flags. The same AI step will also catch indirect protected-topic questions that word patterns miss, such as "What year did you finish school?" (from Q9).
+
+---
+
+## Q12. How is scoring done while building the plan? Are scores stored with the questions? What is in the library?
+
+### Short answer
+
+- **Nothing is scored while building the plan.** The plan holds the **marking scheme**, not marks. Marks only exist after a real interview.
+- **Questions don't carry points.** Scoring is done **per competency**, not per question. A question is a tool for collecting evidence.
+- **The marking scheme comes from the library** (signals and level descriptions per competency). The **template** adds the weights and must-pass rules.
+- **The library is not complete for every role.** It covers 3 launch role families with 18 competencies, 2 questions each (36 questions), plus 6 screening questions and 3 templates.
+
+### 1. Plan = exam paper + marking scheme. Scores = marks.
+
+Think of a school exam:
+
+| School exam | Our product | When it exists |
+| --- | --- | --- |
+| The question paper | The plan's questions | Built by the recruiter before interviews |
+| The marking scheme (what earns which mark) | The plan's rubric: signals + 4 level descriptions per competency | Built by the recruiter before interviews |
+| How much each section counts | Competency weights (adding up to 100) and must-pass rules | Built by the recruiter before interviews |
+| The marks | Scores per competency, with quotes as proof | **After** each interview, from the transcript |
+
+Stage 0 builds the question paper and the marking scheme. Nothing gives marks yet. Scoring is a later phase (see Q4 for the design).
+
+### 2. Where each piece of the marking scheme lives
+
+| Piece | Where it is written | Example (backend engineer template) |
+| --- | --- | --- |
+| **Signals:** what to listen for, good (+) and weak (−) | Library competency | `TD+1` "Explains how a technology they used works beneath the surface." `TD-1` "Lists technologies without explaining any of them." |
+| **Anchors:** what a level 1, 2, 3 or 4 answer sounds like | Library competency, written separately for each level band (entry, mid, senior) | Mid-level "meets": "Explains how their main tools work internally, why they were chosen over alternatives and where they break." |
+| **Insufficient evidence rule:** when not to score at all | Library competency | "No technical question was reached, or key answers were unclear in the audio." |
+| **Weight:** how much the competency counts | Template (recruiter can change it) | Technical depth 30, system design 25, debugging 20, ownership 25 |
+| **Must-pass:** a competency that must be good enough on its own | Template (recruiter can change it) | Technical depth is must-pass |
+| **Expected signals:** which signals a question is designed to bring out | Library question | `td_tool_internals` expects `TD+1`, `TD+2`, `TD+3`, `TD+4` |
+| **Probes:** follow-up questions when the answer is thin | Library question | "Where have you seen it struggle or break?" |
+
+When you build a plan from a template, the server **copies** all of this into the plan:
+- the anchors for the right level only (SDE-2 → the "mid" anchors);
+- the signals;
+- the weights;
+- the questions with their probes.
+
+After that, the plan stands on its own, and the recruiter can edit any part of it.
+
+### 3. How a score will be calculated later (designed, not built)
+
+After the interview, the scorer works on the final transcript, one competency at a time:
+
+1. **Find evidence:** quotes from the candidate that match the signals (for example, a sentence that shows `TD+3`).
+2. **Pick a level** from 1 to 4 by comparing the evidence with the anchors, or mark "insufficient evidence".
+3. **Check the quotes are real:** each quote must appear word-for-word in the transcript.
+4. **Repeat 3 times and take the middle result,** so one odd run doesn't decide.
+5. **Combine:** a weighted score, the must-pass rules and the coverage check give a recommendation band (Strong advance / Advance / Borderline / Do not advance / Incomplete).
+6. **A person decides.** The score is advice, never the decision.
+
+Worked example with the backend template (made-up levels):
+
+| Competency | Weight | Level given | Weight × level |
+| --- | --- | --- | --- |
+| Technical depth (must-pass) | 30 | 3 (meets) | 90 |
+| System design | 25 | 2 (partially meets) | 50 |
+| Debugging | 20 | 4 (exceeds) | 80 |
+| Ownership | 25 | 3 (meets) | 75 |
+| **Total** | **100** | | **295 ÷ 100 = 2.95 out of 4** |
+
+Technical depth is must-pass and reached "meets", so it doesn't block the candidate. The exact cut-offs for each recommendation band will be set when we build scoring.
+
+This is why questions don't carry points. One good answer can show evidence for two competencies, and one competency can be covered by two questions. Scoring by competency keeps the marks tied to *skills*, not to *which question happened to be asked*.
+
+### 4. Does the library contain questions for every competency?
+
+**For every competency in the library: yes.** Each of the 18 competencies has exactly 2 questions.
+
+**For every possible role or competency: no.** The library only covers the 3 role families we launch with. Sales, data science, design and other roles aren't covered. For those, the recruiter writes their own competencies and questions, or (later) the AI assistant drafts them. Every item is marked `status: draft` because no I/O psychologist has reviewed it yet.
+
+What is inside today:
+
+| Layer | Competency | Level bands it has | Signals | Questions |
+| --- | --- | --- | --- | --- |
+| Core (any role) | Problem solving | entry, mid, senior | 6 | 2 |
+| Core | Ownership | entry, mid, senior | 7 | 2 |
+| Core | Collaboration | entry, mid, senior | 6 | 2 |
+| Core | Learning agility | entry, mid, senior | 5 | 2 |
+| Core | Communication | entry, mid, senior | 6 | 2 |
+| Core | Customer focus | entry, mid, senior | 5 | 2 |
+| Software engineering | Technical depth | entry, mid, senior | 6 | 2 |
+| Software engineering | System design | mid, senior | 7 | 2 |
+| Software engineering | Debugging and troubleshooting | entry, mid, senior | 6 | 2 |
+| Software engineering | Code quality | entry, mid, senior | 5 | 2 |
+| Software engineering | Technical communication | entry, mid, senior | 5 | 2 |
+| Customer support | Troubleshooting method | entry, mid | 6 | 2 |
+| Customer support | De-escalation approach | entry, mid | 6 | 2 |
+| Customer support | Process adherence | entry, mid | 5 | 2 |
+| Customer support | Explanation clarity | entry, mid | 5 | 2 |
+| Customer support | Resolution ownership | entry, mid | 5 | 2 |
+| Campus fresher | Fundamentals | entry | 5 | 2 |
+| Campus fresher | Project depth | entry | 6 | 2 |
+
+Why some bands are missing:
+- **System design** has no "entry" band, because we don't expect junior engineers to design systems.
+- **Customer support** has no "senior" band, because the launch roles are L1 and L2 only.
+- **Campus fresher** competencies are "entry" only.
+
+Also in the library:
+- **6 screening questions:** notice period, work location, relocation, shift availability, work authorisation and expected salary. These are eligibility facts. They are **never scored**; a "flag" only asks a person to look.
+- **3 templates:** Backend Engineer (SDE-2), Customer Support Associate (L1), Graduate Engineer Trainee.
+
+The full structure of each item is in Q14.
+
+---
+
+## Q13. What does "keeping Python and TypeScript in sync" mean? What is ts-client and why is it needed?
+
+### Short answer
+
+The backend speaks Python. The website speaks TypeScript. Both need the same idea of what an "Interview Plan" looks like. **ts-client is an automatic translation of the backend's definitions into TypeScript, plus a small helper for calling the backend.** It is a **library**, not a server: nothing in it runs on its own.
+
+### 1. The problem, in plain words
+
+The plan has many fields: `role`, `duration_min`, `competencies`, `weight`, `must_pass` and so on. They are defined once, in Python (the Pydantic models in `packages/py-common/src/interviewer_common/plan/models.py`).
+
+The website also needs to know these fields, to show them and send them. Imagine we typed them out again by hand in TypeScript:
+
+- On Monday, a developer renames `duration_min` to `duration_minutes` in Python.
+- Nobody remembers to change the website.
+- The website keeps sending `duration_min`. The server rejects it, or worse, a screen shows a blank duration.
+- Nobody notices until a recruiter complains.
+
+That is "drift": two copies of the same definition slowly becoming different.
+
+### 2. The fix: write it once, generate the rest
+
+We never type the TypeScript version by hand. A chain of tools produces it from the Python definition:
+
+```
+Step 1  Python definition (Pydantic models)            <- the only place a person edits
+          |
+Step 2  JSON Schema + OpenAPI file (openapi.json)     <- a neutral "contract" file that
+          |                                               any language can read
+Step 3  TypeScript types (ts-client/src/schema.ts)     <- generated by the openapi-typescript tool
+          |
+Step 4  Website code uses those types                  <- the editor now knows every field
+```
+
+You run **`make gen`** after changing the Python models, and steps 2 and 3 happen automatically.
+
+A translation analogy:
+- **Step 1** is the original book.
+- **Step 2** is a precise word-for-word dictionary of it.
+- **Step 3** is the translated edition, produced from that dictionary by a machine.
+
+Nobody edits the translation directly. If the original changes, you re-run the machine.
+
+### 3. What is ts-client exactly?
+
+It is the folder `packages/ts-client`. It holds three things:
+
+| File | What it is | Who writes it |
+| --- | --- | --- |
+| `openapi.json` | The contract file (step 2) | Generated |
+| `src/schema.ts` | TypeScript descriptions of every endpoint and every data shape (step 3) | Generated, about 950 lines; never edit by hand |
+| `src/index.ts` | A tiny helper, `createApiClient(...)`, plus friendly names such as `InterviewPlan` and `ValidationReport` | Written by hand, about 30 lines |
+
+**"Node.js"** only shows up because the TypeScript tools (the generator and the type checker) are programs that run on Node.js. ts-client itself isn't a Node.js server. It's a package of type definitions that the website imports, just like it imports React.
+
+### 4. What it does for us
+
+- **Mistakes show up in the editor, before anything runs.** If website code writes `plan.role.duration_minutes` but the field is `duration_min`, the editor underlines it in red, and `make lint` (which includes a type check) fails.
+- **Calls are checked too.** `createApiClient` knows every endpoint. If the website calls `/v1/library/templete` (a typo), or sends a plan with a missing field, the type check fails.
+- **Autocomplete:** typing `plan.` in the editor lists every real field.
+- **A safety net for forgetting `make gen`:** `make check-gen` re-generates everything into a scratch folder and compares it with the committed files. If someone changed Python but forgot to regenerate, it fails. This runs in the CI checks on every push.
+
+Where it's used today:
+- `apps/web/src/lib/api.ts` creates the client.
+- `apps/web/src/app/dev/status/page.tsx` uses the `LibraryTemplate` type to show the template list.
+
+In Phase 1, every recruiter screen (plan editor, library browser, checker results) will use it the same way.
+
+---
+
+## Q14. What do the ID formats, signal IDs, "no unknown fields" and "the library is checked every time it loads" mean? What is the structure of the library and its templates?
+
+### 1. ID formats
+
+**Normal IDs** (competencies, questions, screening items, templates), for example `technical_depth`, `td_tool_internals`, `notice_period`, `backend_engineer_sde2`.
+
+The rule:
+- starts with a lowercase letter;
+- then only lowercase letters, digits or `_` (underscore);
+- 2 to 64 characters long.
+
+| Allowed | Not allowed | Why not |
+| --- | --- | --- |
+| `technical_depth` | `Technical Depth` | Capital letters and a space |
+| `td_tool_internals` | `td-tool-internals` | Hyphens |
+| `ps_prioritise_scenario` | `1st_question` | Starts with a digit |
+
+Why so strict:
+- **IDs are how pieces point at each other.** A template says "use question `td_tool_internals`". A question says "I test competency `technical_depth`". One spelling per thing means links never break because of `Technical_Depth` versus `technical_depth`.
+- **They appear in web addresses**, for example `/v1/library/questions?competency=technical_depth`, so they must not need special characters.
+- **They are readable.** A person reviewing a plan sees `system_design`, not a random code like `7f3a9c…`.
+
+The question prefix (`td_` for technical depth, `sd_` for system design, `ps_` for problem solving) is only a naming habit to keep things readable. It isn't enforced.
+
+**Library references** record exactly which library item and version a plan copied. For example, `software_engineering.technical_depth@1` is version 1 of the technical-depth competency, and `question.td_tool_internals@1` is version 1 of that question. If we later improve a question to version 2, plans already published still show they used version 1.
+
+**Signal IDs**, for example `TD+1` or `SD-2`. The rule: 1–4 capital letters, then `+` or `-`, then a number.
+
+| Part | Meaning | In `TD+1` |
+| --- | --- | --- |
+| Letters | Short code of the competency | `TD` = Technical depth |
+| `+` or `-` | Good sign (+) or warning sign (−) | `+` = good sign |
+| Number | Which signal of that competency | 1st good sign |
+
+### 2. What a signal is
+
+A **signal** is something you can actually **hear** in an answer, like an item on a checklist. Real examples for technical depth:
+
+| Signal | Text |
+| --- | --- |
+| `TD+1` | Explains how a technology they used works beneath the surface. |
+| `TD+2` | Explains why it was chosen over alternatives. |
+| `TD+3` | Describes its limits or failure modes from experience. |
+| `TD+4` | Uses precise terms correctly. |
+| `TD-1` | Lists technologies without explaining any of them. |
+| `TD-2` | Explanation contains basic errors that remain after a follow-up question. |
+
+How signals are used:
+- **During the interview (planned):** the voice interviewer knows which signals a question is meant to bring out (its `expected_signals`). If the candidate hasn't touched `TD+3` yet, it can use the probe "Where have you seen it struggle or break?". This is coverage tracking only, never scoring.
+- **After the interview (planned):** the scorer cites a signal ID next to each quote, for example "`TD+3`: 'the queue backed up when consumers crashed, so we added a dead-letter queue'". A reviewer can then check exactly why a level was given.
+- **A warning sign is not an automatic penalty.** It is evidence the scorer weighs against the level descriptions.
+
+Short IDs keep transcripts, scores and reports compact and easy to cross-check.
+
+### 3. "No unknown fields"
+
+Every model in the plan and in the library is set to **reject any field it doesn't know**. This catches typos that would otherwise vanish silently.
+
+I tested it on the real code. Adding `weigth: 30` (misspelled) to a competency gives:
+
+```
+competencies.0.weigth
+  Extra inputs are not permitted
+```
+
+Through the API, this comes back as a 422 error, with the exact location of the typo.
+
+Why it matters, with a more dangerous typo: imagine a recruiter (or a bug in the website) sends `must_pas: true` instead of `must_pass: true`.
+- **Without the rule:** the unknown field is quietly dropped. `must_pass` stays at its default, `false`. A competency the recruiter thought was essential is no longer must-pass, and nobody is told.
+- **With the rule:** the plan is rejected with the message "`must_pas`: Extra inputs are not permitted". The mistake is fixed before any candidate is interviewed.
+
+The same rule applies to the library YAML files, so a typo by a library author is caught too.
+
+### 4. "The library is checked every time it loads"
+
+"Every time it loads" means:
+- the first time the API server needs the library after starting up (it then keeps the checked copy in memory);
+- every test run, including the automatic CI checks on every push.
+
+The checking happens in two rounds.
+
+**Round 1: each item on its own** (shape checks):
+- required fields present;
+- IDs follow the format;
+- texts within length limits;
+- a competency has 2–12 signals and at least one level band;
+- a question links to 1 or 2 competencies;
+- no unknown fields.
+
+**Round 2: the items checked against each other** (links between items):
+
+| Check | Why it matters | Example of what it catches |
+| --- | --- | --- |
+| No duplicate IDs (within competencies, questions, screening and templates) | One ID must mean one thing | Two questions both called `de_late_order` |
+| **Signal IDs are unique across the whole library** | `TD+1` must always mean the same sentence, everywhere | Two competencies both defining `TD+1` |
+| A question's competencies exist | No links to nothing | A question pointing to `system_desing` (typo) |
+| **A question's level bands must exist on its competency** | Otherwise, a plan built for that level would have no marking scheme | A system-design question marked `entry`, while system design has only `mid` and `senior` descriptions. An SDE-1 plan would then include a question with no rubric to score it against. |
+| A question's expected signals belong to its own competencies | A technical-depth question can't promise to reveal a de-escalation signal | A `td_` question expecting `DE+1` |
+| **A template's competencies, questions and screening items all exist** | Building a plan from the template must never fail halfway | A template listing a question that was renamed or deleted |
+
+If any check fails, loading stops with a clear error such as `question 'sd_notification_service' targets band 'entry' but competency 'system_design' has no anchors for it`. A broken library is never served, and because the tests fail, it can't be merged.
+
+On top of that, the tests also check that:
+- every library question passes the question linter (no protected topics, no wording problems);
+- **each of the 3 templates, turned into a plan, passes the plan checker with zero errors and zero warnings.**
+
+### 5. Structure of the library
+
+Folder layout (inside `packages/py-common/src/interviewer_common/library/`):
+
+```
+library/
+├── models.py              the rules for what each library item must contain
+├── loader.py              reads the files, runs both rounds of checks, builds plans from templates
+└── data/
+    ├── competencies/      WHAT we measure
+    │   ├── core.yaml                    6 competencies for any role
+    │   ├── software_engineering.yaml    5
+    │   ├── customer_support.yaml        5
+    │   └── campus_fresher.yaml          2
+    ├── questions/         HOW we ask about it (2 per competency, 36 in total)
+    │   ├── core.yaml
+    │   ├── software_engineering.yaml
+    │   ├── customer_support.yaml
+    │   └── campus_fresher.yaml
+    ├── screening.yaml     eligibility facts, never scored (6)
+    └── templates.yaml     ready-made interview recipes (3)
+```
+
+How the pieces connect:
+
+```
+                 Template  (backend_engineer_sde2)
+                 role, level, duration
+                 + which competencies, with weight and must-pass
+                 + which questions, with time
+                 + which screening items
+                  /                 |                    \
+                 v                  v                     v
+          Competency            Question               Screening item
+          technical_depth  <--  td_tool_internals      notice_period
+          signals TD+1..TD-2    tests technical_depth
+          anchors per band      expects TD+1..TD+4
+          (entry/mid/senior)    probes, variants
+```
+
+**A competency** (example: `technical_depth`):
+
+| Field | Meaning | Example |
+| --- | --- | --- |
+| `id` | Its name | `technical_depth` |
+| `family` | Which layer it belongs to | `software_engineering` (or `core`, `customer_support`, `campus_fresher`) |
+| `version`, `status` | Version number, and review state (draft → piloted → calibrated → retired) | `1`, `draft` |
+| `name`, `definition` | Human name and what it means | "Understands the technologies they use well enough to explain how they work, why they were chosen and where they break." |
+| `signals` | 2–12 good and warning signs | `TD+1` … `TD-2` (table above) |
+| `insufficient_evidence` | When not to score | "No technical question was reached, or key answers were unclear in the audio." |
+| `anchors` | For each level band (entry, mid, senior): four descriptions, `below_bar` (1), `partially_meets` (2), `meets` (3), `exceeds` (4) | Mid "meets": "Explains how their main tools work internally, why they were chosen over alternatives and where they break." |
+| `skill_tags` | Optional labels for searching | `backend`, `databases`, `queues`, `frameworks` |
+| `language_skill` | Is this a language skill? (high-risk, allowed only with a warning) | `false` |
+
+**A question** (example: `td_tool_internals`):
+
+| Field | Meaning | Example |
+| --- | --- | --- |
+| `id`, `version`, `status` | Its name, version and review state | `td_tool_internals`, `1`, `draft` |
+| `competency_ids` | 1 or 2 competencies it tests (the first is the main one) | `[technical_depth]` |
+| `type` | Kind of question: behavioural (past), situational (imagine), technical verbal, project deep dive, motivation | `technical_verbal` |
+| `bands` | Which levels it suits | `entry, mid, senior` |
+| `difficulty` | 1 (easy) to 3 (hard) | `2` |
+| `default_time_alloc_s` | Default time in seconds, including follow-ups | `270` (4.5 minutes) |
+| `text` | What the AI asks | "Pick a technology you have used a lot, such as a database, framework or message queue. How does it work under the hood?" |
+| `variants` | Other wordings with the same meaning, so not every candidate hears the identical sentence | "Choose a tool from your main stack that you know well. Explain how it works internally." |
+| `probes` | Follow-ups, each with a purpose: reasoning, specificity, trade-off, outcome or scaffold (helping a stuck candidate) | Reasoning: "Why was it chosen over the alternatives?" Scaffold: "Let's narrow it down. What happens inside it when it receives a request?" |
+| `expected_signals` | Which signals a good answer should show | `TD+1, TD+2, TD+3, TD+4` |
+
+**A screening item** (example: `work_location`):
+
+| Field | Meaning | Example |
+| --- | --- | --- |
+| `id`, `text` | Name and wording | "Can you work from the location listed for this role?" |
+| `answer_type` | Yes/no, pick one, number, and so on | `boolean` (yes/no) |
+| `options` | Choices, for pick-one questions | Notice period: "Available immediately", "Up to 30 days", "31 to 60 days", "More than 60 days" |
+| `flag_if` | Answers that raise a flag **for a person to look at**. Nothing is rejected automatically. | `false` (answered "no") |
+
+### 6. Structure of a template
+
+A template is a **recipe** that picks items from the library and adds the job-specific settings. The real backend template:
+
+| Field | Value |
+| --- | --- |
+| `id` | `backend_engineer_sde2` |
+| `title` | Backend Engineer (SDE-2) |
+| `description` | 25-minute first-round screen for a mid-level backend engineer who owns services end to end. |
+| `family`, `level` | `software_engineering`, `sde2` (→ uses the **mid** anchors) |
+| `duration_min` | 25 |
+
+Its competencies (the weights must add up to 100):
+
+| Competency | Weight | Must-pass | Why it matters for the job (`job_relatedness`) |
+| --- | --- | --- | --- |
+| technical_depth | 30 | Yes | Backend engineers build and operate services on databases, queues and frameworks, so they must understand how those work. |
+| system_design | 25 | No | SDE-2 backend engineers design new services and significant changes to existing ones. |
+| debugging | 20 | No | The role includes on-call duty and fixing production issues. |
+| ownership | 25 | No | Backend engineers own their services end to end, including incidents and follow-up. |
+
+Its questions (all must-cover):
+
+| Question | Tests | Time |
+| --- | --- | --- |
+| td_tool_internals | Technical depth | 270 s |
+| sd_notification_service | System design | 300 s |
+| db_hardest_bug | Debugging | 240 s |
+| ow_something_went_wrong | Ownership | 240 s |
+
+Its screening items: notice period, work location, work authorisation and expected salary.
+
+**What happens when a recruiter picks this template** (`POST /v1/interview-plans/from-template`):
+
+1. Look up the template, and work out the level band: `sde2` → `mid`.
+2. For each competency, copy from the library its name, definition, signals, insufficient-evidence rule and **only the mid-level anchors**, then add the template's weight, must-pass and job-relatedness.
+3. For each question, copy its text, variants, probes and expected signals. Use the template's time if given, otherwise the question's default. Mark its source as `library`.
+4. Copy the screening items.
+5. Return the finished plan, plus the checker's report on it.
+
+The recruiter now owns this plan and can change anything: weights, questions, time, or adding their own questions. Every change is re-checked by the plan checker before publishing.
