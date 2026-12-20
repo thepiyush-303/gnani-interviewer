@@ -234,6 +234,11 @@ export function Preflight({ token, view, onDone }: { token: string; view: Candid
       await new Promise((r) => setTimeout(r, 100));
     }
     tracker.close();
+    if (tracker.broken) {
+      saveBaseline(null);
+      setCalibration("unavailable");
+      return;
+    }
     const baseline = baselineFrom(samples);
     saveBaseline(baseline);
     setCalibration(baseline ? "ok" : "failed");

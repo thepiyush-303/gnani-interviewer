@@ -60,6 +60,14 @@ function measure(points: NormalizedLandmark[]): Omit<Sample, "faces"> {
  * delegate…", "W0000 …", "I0000 …") to console.error. They aren't errors, but the Next.js
  * development overlay shows every console.error as one. Send just those lines to console.debug.
  */
+function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
 let quieted = false;
 function quietMediapipeLogs() {
   if (quieted) return;
@@ -81,30 +89,60 @@ export class AttentionTracker {
       const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks(BASE);
       quietMediapipeLogs();
-      const open = (delegate: "GPU" | "CPU") =>
-        FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate },
-          runningMode: "VIDEO",
-          numFaces: 3,
-        });
-      // The GPU is faster, but some machines (often Linux without WebGL) can't use it.
-      const landmarker = await open("GPU").catch(() => open("CPU"));
-      return new AttentionTracker(landmarker);
+      // The GPU is faster, but some browsers have no WebGL (graphics acceleration off, or the
+      // graphics card blocked). Creating can "succeed" and still fail on the first frame, so
+      // each option is tried on a blank test frame before it is trusted.
+      const delegates: ("GPU" | "CPU")[] = hasWebGL2() ? ["GPU", "CPU"] : ["CPU"];
+      const probe = document.createElement("canvas");
+      probe.width = probe.height = 64;
+      probe.getContext("2d")?.fillRect(0, 0, 64, 64);
+      for (const delegate of delegates) {
+        let landmarker: FaceLandmarkerType | null = null;
+        try {
+          landmarker = await FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate },
+            runningMode: "VIDEO",
+            numFaces: 3,
+          });
+          landmarker.detectForVideo(probe, performance.now());
+          return new AttentionTracker(landmarker);
+        } catch {
+          try {
+            landmarker?.close();
+          } catch {
+            // already unusable
+          }
+        }
+      }
+      return null;
     } catch {
       return null;
     }
   }
 
+  /** True once the model has failed on a frame: the checks stop instead of crashing the page. */
+  broken = false;
+
   sample(video: HTMLVideoElement): Sample | null {
-    if (video.readyState < 2 || video.videoWidth === 0) return null;
-    const result = this.landmarker.detectForVideo(video, performance.now());
+    if (this.broken || video.readyState < 2 || video.videoWidth === 0) return null;
+    let result;
+    try {
+      result = this.landmarker.detectForVideo(video, performance.now());
+    } catch {
+      this.broken = true;
+      return null;
+    }
     const faces = result.faceLandmarks.length;
     if (faces === 0) return { faces: 0, yaw: 0, pitch: 0, gazeX: 0.5, gazeY: 0.5 };
     return { faces, ...measure(result.faceLandmarks[0]) };
   }
 
   close() {
-    this.landmarker.close();
+    try {
+      this.landmarker.close();
+    } catch {
+      // nothing left to free
+    }
   }
 }
 
