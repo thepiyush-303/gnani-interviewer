@@ -191,7 +191,7 @@ Gnani key, the stand-in speech can't hear words, so most checks show SKIP. Use
   notes, and the decision form. **Evaluation quality** in the top bar shows agreement with
   hand-scored answers, cheating cases, bias swaps and calibration. `make eval-check` prints the
   same golden-set report in the terminal.
-- The shot list for the demo video is [docs/demo-script.md](docs/demo-script.md).
+- The shot list for the demo video is [docs/demo-script.md](docs/demo-script.md); putting it online for free is [docs/deployment.md](docs/deployment.md).
 
 ### Production notes
 
