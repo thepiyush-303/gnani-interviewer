@@ -330,6 +330,8 @@ function Transcript({
                     </span>
                     {line.question_no != null && <Badge variant="outline">Q{line.question_no}</Badge>}
                     {line.kind === "repeat" && <span>repeated</span>}
+                    {line.kind === "request" && <span>asked the interviewer</span>}
+                    {line.kind === "prompt" && <span>prompt</span>}
                     {line.interrupted && <span>interrupted</span>}
                   </div>
                   <p className={cn("text-sm", line.speaker === "agent" && "text-muted-foreground")}>{line.text}</p>
@@ -347,9 +349,19 @@ function ms(value: number | null | undefined): string {
   return value == null ? "–" : `${(value / 1000).toFixed(2)} s`;
 }
 
+/** How the conversation flowed (Phase 4): counted from the worker's events. */
+const FLOW: { label: string; types: string[] }[] = [
+  { label: "Candidate talked over the AI", types: ["interrupted"] },
+  { label: "AI spoke too soon (cut-ins)", types: ["cut_in"] },
+  { label: "Listening sounds ignored", types: ["backchannel"] },
+  { label: "Silence prompts", types: ["silence_prompt"] },
+  { label: "Asked for a moment", types: ["hold_started"] },
+];
+
 function Health({ health }: { health: SessionHealth }) {
   const speech = health.speech as { mode?: string; stt_model?: string; tts_model?: string; voice?: string };
   const latency = health.latency;
+  const count = (types: string[]) => health.events.filter((e) => types.includes(e.type)).length;
   return (
     <details className="group rounded-3xl border border-border bg-card px-6 py-4">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
@@ -377,6 +389,13 @@ function Health({ health }: { health: SessionHealth }) {
           <Fact label="Reply delay (typical)">{ms(latency?.voice_to_voice_p50_ms)}</Fact>
           <Fact label="Reply delay (slowest 5%)">{ms(latency?.voice_to_voice_p95_ms)}</Fact>
           <Fact label="Turns">{String(latency?.turns ?? health.turns.length)}</Fact>
+        </dl>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {FLOW.map((f) => (
+            <Fact key={f.label} label={f.label}>
+              {String(count(f.types))}
+            </Fact>
+          ))}
         </dl>
         {health.events.length > 0 && (
           <div className="flex flex-col gap-1">

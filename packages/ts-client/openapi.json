@@ -8656,9 +8656,11 @@
               "intro",
               "question",
               "repeat",
+              "prompt",
               "closing",
               "reply",
-              "answer"
+              "answer",
+              "request"
             ],
             "title": "Kind"
           },

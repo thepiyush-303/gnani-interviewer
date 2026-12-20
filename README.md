@@ -115,7 +115,34 @@ make dev-agent      # the voice worker that joins each interview
 ```
 
 Then press **Start interview** on a candidate link. Allow the microphone; the AI introduces
-itself and asks the questions; pause about 1.5 seconds to finish an answer.
+itself and asks the questions.
+
+How the conversation behaves (Phase 4, decisions.md Q21):
+
+- **Turn-taking:** a local end-of-turn model (LiveKit `turn-detector-v1-mini`, downloaded with
+  the installed packages, about 450 MB of memory per worker) hears whether an answer sounds
+  finished. The AI replies about 0.9 s after a finished answer and waits up to 3 s through an
+  "umm…". Early in an answer (under 8 s of speech) it waits 3.5 s, because the first
+  sentence is rarely the whole answer; short requests still get a quick reply.
+- **Talking over the AI** stops it, except during the opening and the "out of time" line.
+  Short sounds such as "mm-hmm", "okay" or "haan" don't stop it.
+- **Silence:** "Take your time" at 15 s, an offer to repeat at 30 s, and moving on at 60 s.
+- **Spoken requests:** "can you repeat that?", "give me a minute" / "I'm ready" (also a
+  button), "are you a real person?".
+- **Mic check:** the browser warns when the microphone sends no sound for 20 s, or when you
+  speak while muted.
+- **Pre-made phrases:** the fixed lines (nudges, hold, mic) are made once per voice and saved
+  in `var/phrase-cache/` (git-ignored, setting `PHRASE_CACHE_DIR`). Delete the folder to make
+  them again.
+
+**Synthetic candidate:** with the API, LiveKit server and worker running, `make synthetic`
+starts a test interview (as the demo admin, on the Backend Engineer template). It joins as
+the candidate with prepared voice clips: pauses, "mm-hmm", interruptions, "repeat that",
+"give me a minute", silence. It then prints PASS / FAIL / SKIP for each scenario, plus the
+cut-in rate and reply delay. The full report is saved in `var/synthetic/reports/`. The
+clips are made once with Gnani's "Shubham" voice and saved in `var/synthetic/`. Without a
+Gnani key, the stand-in speech can't hear words, so most checks show SKIP. Use
+`--api` / `--origin` for a stack on other ports.
 
 - **Speech:** with `GNANI_API_KEY` in `.env`, the worker uses Gnani Prisma v3.0 (speech to
   text) and Timbre v3.0 (the AI's voice). Without it, and only in development, it uses

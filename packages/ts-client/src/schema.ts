@@ -3029,7 +3029,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "intro" | "question" | "repeat" | "closing" | "reply" | "answer";
+            kind: "intro" | "question" | "repeat" | "prompt" | "closing" | "reply" | "answer" | "request";
             /** Question Id */
             question_id: string | null;
             /** Question No */

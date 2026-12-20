@@ -2,7 +2,7 @@
 
 Where the build stands, phase by phase. Decisions live in [decisions.md](decisions.md); the phase plan is in [idea.md §7](idea.md). This file is updated as work is done (decisions.md D46).
 
-_Last updated: 2026-12-20 (Phase 3b pushed; real Gnani speech tested; Phase 4 starting)._
+_Last updated: 2026-12-20 (Phase 4 built and tested with real Gnani speech; not committed yet)._
 
 | Phase | What | Status | Branch |
 | --- | --- | --- | --- |
@@ -12,6 +12,71 @@ _Last updated: 2026-12-20 (Phase 3b pushed; real Gnani speech tested; Phase 4 st
 | 2 | Candidate entry: links, landing, consent, pre-flight | Done, merged | `phase-2-candidate-entry` (PR #3) |
 | 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged) | `phase-3a-voice-interview` |
 | 3b | Recording, recruiter's transcript view, deletion, hardening | Done, pushed (not merged) | `phase-3b-recording-transcripts` |
+| 4 | Natural conversation: turn-taking, interruptions, silences, requests, wording | Built, not committed | `phase-4-natural-conversation` |
+
+---
+
+## Phase 4: Natural conversation
+
+**Goal (idea.md Phase 4 exit):** matrix scenarios 1–8, 17 and 20 pass; cut-in rate under 3%; the AI stops within 300 ms when talked over (P95); voice-to-voice P50 ≤ 1.2 s and P95 ≤ 1.8 s.
+**Decisions:** Q21, D60–D64 (the timing choices are "please confirm" notes there).
+
+### Voice worker
+- [x] End of answer by LiveKit's local audio model (`turn-detector-v1-mini`) with dynamic waits; 0.9 s after a finished answer, up to 3 s otherwise; 3.5 s early in an answer (under 8 s of speech) unless it's a short request
+- [x] Talking over the AI pauses it after 0.5 s; real words stop it, "mm-hmm" / "okay" / "haan" and noises let it carry on; the opening and "out of time" line can't be interrupted
+- [x] Cut-in recovery: the AI stops, keeps the words with the previous answer, asks the next question again, and waits a little longer for that candidate afterwards. Also covers lines cut off before any audio played, and keeps the new question when the words were a request about it.
+- [x] Silence ladder (15 s nudge, 30 s offer to repeat, 60 s move on), "I need a moment" by voice or button (no nudges, check-in every 2 min), spoken requests (repeat, clarify, ready, "are you a real person?"), "I don't know" (one nudge, then on), long answers cut short at a pause
+- [x] New wording: varied neutral acknowledgements and transitions, a shorter, warmer opening; goodbye said again if talked over
+- [x] Pre-made fixed phrases (`var/phrase-cache/`), pronunciation list (k8s, CI/CD, C++…), Gnani speech-to-text closing pieces after 300 ms of silence instead of 500 ms
+- [x] Tests (85 for the worker, 58 of them new)
+
+### API and website
+- [x] Migration 0007: transcript line kinds `prompt` (AI nudges and notices) and `request` (candidate's requests); new event types
+- [x] Interview screen: "I need a moment" / "I'm ready" button, "On hold" status, "We can't hear your microphone" after 20 s of no sound, "You're muted" when speaking while muted
+- [x] Review page: request and prompt tags, conversation counts in "Interview health" (interruptions, cut-ins, backchannels, silence prompts, holds)
+- [x] Regenerated TypeScript client (`make gen`)
+
+### Synthetic candidate (D63)
+- [x] `make synthetic`: joins a real interview as the candidate with Gnani-voiced clips (voice "Shubham"), runs the scenarios, prints PASS / FAIL / SKIP, saves a report in `var/synthetic/reports/`
+- [x] Run 6 times against a scratch stack with real Gnani speech; each run found something, fixed in between:
+  - a line cut off before any audio played was never noticed, so a question went unheard;
+  - "mm-hmm" paused the AI for 1.5 s or more;
+  - the early-answer wait held a paused line for 3 s;
+  - a cut-in reset the answer's speaking time;
+  - turns closed before Gnani's last transcript piece arrived (0.5 s was shorter than Gnani's delay);
+  - Gnani wrote "mm-hmm" as "M M.".
+
+### Results (last real-speech run, 2026-12-20)
+
+| Check | Result |
+| --- | --- |
+| 17 "Are you a real person?" | Pass: honest answer, then "Shall we begin?" |
+| 1 3-second pause in an answer | Pass: no interruption |
+| 3 "Can you repeat that?" over a question | Pass: stopped and repeated |
+| 4 Answering before the question ends | Pass: kept as the answer |
+| 6 "I don't know" | Pass: one nudge, then the next question |
+| "Give me a minute" | Pass: quiet for 20 s, then the question again |
+| 7 Silent for 60 s | Pass: nudge, offer to repeat, move on |
+| Cut-in rate | Pass: 0 in 8 turns |
+| 2 "mm-hmm" over a question | **Borderline:** the question carries on, but with a 0.9–1.3 s pause (the check wants under 1.0 s) |
+| 20 Steady background noise | **Fail:** the AI pauses while the noise lasts. The test sends raw noise; a browser removes steady noise first, but server-side noise removal is postponed (D60). |
+| Stop time when talked over (target 300 ms) | **Fail:** 1.7 s for an answer starting with "Sure." (a backchannel word, so the AI carries on until the next words). A clean stop was not measured with the final setting (the request fell between sentences): with the earlier 0.3 s setting it took 0.61–0.65 s, so about 0.8–0.9 s is expected now (decisions.md Q21). |
+| Reply delay (target P50 1.2 s, P95 1.8 s) | **P50 1.48 s (miss), P95 1.72 s (meets).** Made of a 0.9 s wait, about 0.5 s for Gnani's transcript (it overlaps the wait), 0.2 s for the voice to start, plus transport |
+
+Scenarios 5 (6-minute answer) and 8 (speaking while muted) are covered by unit tests and the screen's banner, not by the synthetic candidate.
+
+### Checks
+- [x] `make check`: ruff, mypy, ESLint, TypeScript, 459 Python tests, generated files up to date
+- [x] Web production build
+- [x] Your local database migrated to 0007
+- [ ] The hold button and microphone banners clicked through in a browser (not done: checked by type checks only)
+- [ ] Tried by you with a real microphone
+- [ ] Committed and pushed
+
+### Not done yet, and honest limits
+- The targets above that fail or are borderline need your choice (see decisions.md Q21 "please confirm" notes).
+- The AI still doesn't react to what an answer says: Claude as the interviewer is Phase 5.
+- Gnani usage for testing: the candidate's 12 clips were made once (about 33 s of speech); each synthetic run sends about 4 minutes of audio to Gnani speech-to-text and makes the AI's lines with Gnani's voice.
 
 ---
 

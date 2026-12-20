@@ -43,7 +43,7 @@ from interviewer_api.security import require_trusted_origin
 from interviewer_api.settings import ApiSettings
 from interviewer_common.crypto import CryptoError
 from interviewer_common.plan.models import InterviewPlan
-from interviewer_common.voice import RECORDING_PIECE_MS, LatencySummary
+from interviewer_common.voice import RECORDING_PIECE_MS, LatencySummary, UtteranceKind
 
 log = logging.getLogger("interviewer_api.sessions")
 
@@ -60,7 +60,7 @@ SessionStatus = Literal[
     "created", "live", "completed", "ended_by_candidate", "interrupted", "failed"
 ]
 Speaker = Literal["agent", "candidate"]
-LineKind = Literal["intro", "question", "repeat", "closing", "reply", "answer"]
+LineKind = UtteranceKind
 
 HIDDEN_EVENTS = {"heartbeat"}
 PROBLEM_EVENTS = {"speech_error", "recording_error"}

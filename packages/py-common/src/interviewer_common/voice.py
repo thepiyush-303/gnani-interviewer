@@ -14,7 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 SpeechMode = Literal["gnani", "fake"]
 Speaker = Literal["agent", "candidate"]
-UtteranceKind = Literal["intro", "question", "repeat", "closing", "reply", "answer"]
+UtteranceKind = Literal[
+    "intro", "question", "repeat", "prompt", "closing", "reply", "answer", "request"
+]
+"""Agent: intro, question, repeat, prompt (a nudge, hold or mic line, an "I'm an AI"
+answer), closing. Candidate: reply (to the readiness question), answer, request ("can
+you repeat that?", "give me a minute"; Phase 4)."""
 FinalStatus = Literal["completed", "ended_by_candidate", "interrupted", "failed"]
 EventType = Literal[
     "agent_joined",
@@ -30,6 +35,17 @@ EventType = Literal[
     "recording_started",
     "recording_error",
     "stt_renewed",
+    # Phase 4: turn-taking (decisions.md Q21)
+    "interrupted",
+    "backchannel",
+    "cut_in",
+    "silence_prompt",
+    "no_response",
+    "hold_started",
+    "hold_ended",
+    "mic_problem",
+    "request",
+    "long_answer",
     "heartbeat",
 ]
 """``heartbeat`` is not stored; it only tells the API the worker is still there."""
