@@ -30,6 +30,15 @@ GOOD_PREFLIGHT = {
     "network": {"rtt_ms": 42.5, "jitter_ms": 3.1, "failed": 0, "samples": 10},
     "headphones": True,
     "prefs": {"captions": True, "slower_speech": True, "extra_thinking_time": False},
+    # Plans are proctored by default (decisions.md D71).
+    "proctoring": {
+        "camera_ok": True,
+        "screen_ok": True,
+        "display_surface": "monitor",
+        "extended_display": False,
+        "calibrated": True,
+        "agreed": True,
+    },
 }
 
 

@@ -30,6 +30,8 @@ import {
 import { ApiError, api, call, errorMessage } from "@/lib/client";
 import { cn } from "@/lib/utils";
 
+import { Proctor } from "./proctor";
+
 /** Names shared with the voice worker (services/agent/.../worker.py). */
 const RPC_REPEAT = "interview.repeat";
 const RPC_END = "interview.end";
@@ -469,6 +471,24 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
               </Badge>
             </div>
           </div>
+
+          {view.proctoring && (
+            <Proctor
+              token={token}
+              roomRef={roomRef}
+              agentRef={agentRef}
+              agentHere={connected && agentHere}
+              clockStartedMs={progress?.clockStartedMs ?? null}
+              candidateTurn={
+                connected &&
+                agentHere &&
+                !onHold &&
+                (shownState === "listening" || shownState === "idle") &&
+                (progress?.stage === "warmup" || progress?.stage === "questions")
+              }
+              ended={ended}
+            />
+          )}
 
           {progress?.speech === "fake" && (
             <p className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">

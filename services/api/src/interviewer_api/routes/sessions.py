@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from interviewer_api.candidate_ops import org_cipher, reveal
 from interviewer_api.deps import Auth, OrgTx, get_settings, org_transaction
@@ -25,6 +25,7 @@ from interviewer_api.models import (
     CandidateInvite,
     InterviewSession,
     InterviewVersion,
+    MediaChunk,
     RecordingSegment,
     SessionEvent,
     SessionTurn,
@@ -34,14 +35,17 @@ from interviewer_api.permissions import Permission
 from interviewer_api.recordings import (
     RecordingStore,
     join_pieces,
+    media_field,
     open_piece,
     recording_store,
+    remux_webm,
     sha256_hex,
 )
 from interviewer_api.routes.interviews import ERRORS
 from interviewer_api.security import require_trusted_origin
 from interviewer_api.settings import ApiSettings
 from interviewer_common.crypto import CryptoError
+from interviewer_common.integrity import CONTENT_EVENT_TYPES
 from interviewer_common.plan.models import InterviewPlan
 from interviewer_common.voice import RECORDING_PIECE_MS, LatencySummary, UtteranceKind
 
@@ -64,7 +68,7 @@ LineKind = UtteranceKind
 
 HIDDEN_EVENTS = {"heartbeat"}
 # Notes about the candidate, not the technology: shown only to people who may see the transcript.
-CONTENT_EVENTS = {"integrity_flag"}
+CONTENT_EVENTS = CONTENT_EVENT_TYPES
 PROBLEM_EVENTS = {"speech_error", "recording_error"}
 
 
@@ -97,6 +101,16 @@ class RecordingOut(BaseModel):
     missing_pieces: list[int]
     """Piece numbers that never arrived; they play as silence."""
     deleted_at: dt.datetime | None
+
+
+class MediaTakeOut(BaseModel):
+    """One run of the browser's camera or screen recorder (decisions.md D74)."""
+
+    kind: Literal["camera", "screen"]
+    take: int
+    """The interview clock (ms) where this video starts."""
+    chunks: int
+    size_bytes: int
 
 
 class TurnOut(BaseModel):
@@ -146,6 +160,8 @@ class SessionDetail(BaseModel):
     """None when you may not read it, or after it was deleted (``transcript_deleted_at``)."""
     transcript_deleted_at: dt.datetime | None
     recording: RecordingOut
+    media: list[MediaTakeOut]
+    """Camera and screen videos; empty when you may not see them or after deletion."""
     health: HealthOut
 
 
@@ -262,6 +278,24 @@ async def get_session(
                 metadata={"lines": len(transcript)},
             )
 
+        media: list[MediaTakeOut] = []
+        if can_content and attempt.recording_deleted_at is None:
+            rows = await tx.session.execute(
+                select(
+                    MediaChunk.kind,
+                    MediaChunk.take,
+                    func.count(),
+                    func.sum(MediaChunk.size_bytes),
+                )
+                .where(MediaChunk.session_id == attempt.id)
+                .group_by(MediaChunk.kind, MediaChunk.take)
+                .order_by(MediaChunk.kind, MediaChunk.take)
+            )
+            media = [
+                MediaTakeOut(kind=kind, take=take, chunks=int(n), size_bytes=int(size or 0))
+                for kind, take, n, size in rows
+            ]
+
         hidden = HIDDEN_EVENTS if can_content else HIDDEN_EVENTS | CONTENT_EVENTS
         shown = [e for e in events if e.type not in hidden]
         return SessionDetail(
@@ -294,6 +328,7 @@ async def get_session(
             transcript=transcript,
             transcript_deleted_at=attempt.transcript_deleted_at,
             recording=await _recording(tx, attempt),
+            media=media,
             health=HealthOut(
                 speech=attempt.speech or {},
                 latency=LatencySummary.model_validate(attempt.latency) if attempt.latency else None,
@@ -373,4 +408,67 @@ async def get_recording(
             "X-Recording-Piece-Ms": str(RECORDING_PIECE_MS),
             "X-Recording-Failed-Pieces": ",".join(map(str, bad)),
         },
+    )
+
+
+@router.get(
+    "/media/{kind}/{take}",
+    response_class=Response,
+    responses={**ERRORS, 200: {"content": {"video/webm": {}}}, 410: {"model": None}},
+)
+async def get_media(
+    interview_id: uuid.UUID,
+    session_id: uuid.UUID,
+    kind: Literal["camera", "screen"],
+    take: int,
+    request: Request,
+    auth: Auth,
+    settings: Settings,
+    store: Store,
+) -> Response:
+    """One camera or screen video, joined from its chunks (decisions.md D74). Audited."""
+    async with org_transaction(request, auth, Permission.SESSIONS_CONTENT) as tx:
+        attempt, _ = await _load(tx, interview_id, session_id)
+        if attempt.recording_deleted_at is not None:
+            raise api_error(410, "recording_deleted", "This recording was deleted.")
+        chunks = (
+            await tx.session.scalars(
+                select(MediaChunk)
+                .where(
+                    MediaChunk.session_id == attempt.id,
+                    MediaChunk.kind == kind,
+                    MediaChunk.take == take,
+                )
+                .order_by(MediaChunk.seq)
+            )
+        ).all()
+        if not chunks:
+            raise api_error(404, "no_video", "There is no such video for this attempt.")
+        cipher = await org_cipher(tx.session, settings, tx.org_id)
+        parts: list[bytes] = []
+        for expected, chunk in enumerate(chunks):
+            if chunk.seq != expected:
+                break  # a lost chunk: the stream can't continue past it
+            try:
+                data = cipher.decrypt_bytes(
+                    await store.get(chunk.storage_key),
+                    field=media_field(attempt.id, kind, take, chunk.seq),
+                )
+            except (OSError, CryptoError):
+                break
+            if sha256_hex(data) != chunk.sha256:
+                log.warning("video chunk %s/%s/%s failed its check", attempt.id, kind, chunk.seq)
+                break
+            parts.append(data)
+        await tx.audit(
+            "interview.video_opened",
+            target_type="interview_session",
+            target_id=attempt.id,
+            metadata={"kind": kind, "take": take, "chunks": len(parts), "of": len(chunks)},
+        )
+    if not parts:
+        raise api_error(404, "no_video", "The video couldn't be read.")
+    video = await asyncio.to_thread(remux_webm, b"".join(parts))
+    return Response(
+        content=video, media_type="video/webm", headers={"Cache-Control": "private, no-store"}
     )

@@ -10,7 +10,15 @@ from livekit.agents import StopResponse, llm
 
 from interviewer_agent.decide import FollowUpAsk, RulesDecider, check_answer
 from interviewer_agent.intents import Intent, classify
-from interviewer_agent.script import FEEDBACK, GAMING, SCAFFOLD, WARMUP, InterviewDirector, Stage
+from interviewer_agent.script import (
+    FEEDBACK,
+    GAMING,
+    SCAFFOLD,
+    WARMUP,
+    InterviewDirector,
+    Line,
+    Stage,
+)
 from interviewer_agent.worker import InterviewRun
 from interviewer_common.voice import (
     CandidatePreferences,
@@ -354,3 +362,98 @@ async def test_the_worker_reports_follow_ups_flags_and_skips() -> None:
     with pytest.raises(StopResponse):  # "How am I doing?" is a pre-made line
         run.on_candidate_turn(candidate("How am I doing?"))
     await asyncio.sleep(0)
+
+
+# ---------------------------------------------------------------- leaving the window (D72)
+
+
+def test_away_pauses_like_a_hold_and_back_asks_the_question_again() -> None:
+    d = started(InterviewDirector(script()))
+    line = d.away()
+    assert line is not None and "left the interview window" in line.text
+    assert d.on_hold and d.silence(1, 30) is None  # no nudges while away
+    back = d.resume()
+    assert back is not None and back.text.endswith("Question 1?")
+    assert not d.on_hold
+
+
+async def test_the_worker_pauses_when_the_candidate_leaves_and_resumes_on_return() -> None:
+    run, api = make_run(script())
+    run.candidate = "cand"
+    run.director.on_candidate_turn("Yes.", 1)
+    said: list[str] = []
+    run.say = lambda line, **kw: said.append(line.text)  # type: ignore[method-assign]
+
+    def rpc(payload: str) -> SimpleNamespace:
+        return SimpleNamespace(caller_identity="cand", method="interview.away", payload=payload)
+
+    await run.on_rpc(rpc("away"))  # type: ignore[arg-type]
+    await run.on_rpc(rpc("away"))  # a second report while away changes nothing
+    assert run.director.on_hold and len(said) == 1
+    await run.on_rpc(rpc("back"))  # type: ignore[arg-type]
+    assert not run.director.on_hold and said[-1].endswith("Question 1?")
+    holds = [e for e in api.events if e.type in ("hold_started", "hold_ended")]  # type: ignore[attr-defined]
+    assert [(e.type, e.payload["by"]) for e in holds] == [  # type: ignore[attr-defined]
+        ("hold_started", "proctor"),
+        ("hold_ended", "proctor"),
+    ]
+
+
+def test_warning_speaks_without_moving_the_interview_on() -> None:
+    d = started(InterviewDirector(script()))
+    before = (d.stage, d.index, d.current_question_id)
+    line = d.warning("other_voice")
+    assert line is not None and "another voice" in line.text and not line.interruptible
+    assert line.question_id == d.current_question_id
+    assert (d.stage, d.index, d.current_question_id) == before
+    assert d.warning("not_a_kind") is None
+
+
+async def test_the_worker_warns_out_loud_but_not_while_paused() -> None:
+    run, api = make_run(script())
+    run.candidate = "cand"
+    run.director.on_candidate_turn("Yes.", 1)
+    said: list[str] = []
+    run.say = lambda line, **kw: said.append(line.text)  # type: ignore[method-assign]
+
+    def rpc(method: str, payload: str) -> SimpleNamespace:
+        return SimpleNamespace(caller_identity="cand", method=method, payload=payload)
+
+    await run.on_rpc(rpc("interview.warn", "multiple_faces"))  # type: ignore[arg-type]
+    assert said and "someone else" in said[-1]
+    warned = [e for e in api.events if e.type == "proctor_warning"]  # type: ignore[attr-defined]
+    assert warned[0].payload["warning"] == "multiple_faces"  # type: ignore[attr-defined]
+
+    await run.on_rpc(rpc("interview.away", "away"))  # type: ignore[arg-type]
+    count = len(said)
+    await run.on_rpc(rpc("interview.warn", "face_missing"))  # type: ignore[arg-type]
+    assert len(said) == count  # the blocking screen already says what's wrong
+
+
+async def test_a_warning_cuts_the_ai_off_then_asks_the_question_again() -> None:
+    run, api = make_run(script())
+    run.candidate = "cand"
+    run.director.on_candidate_turn("Yes.", 1)
+    question = Line(text="Question 1?", kind="question", question_id="q1")
+    handle = SimpleNamespace(done=lambda: False, interrupted=False)
+    run._speeches.append((handle, question))  # type: ignore[arg-type]
+    interrupted: list[bool] = []
+
+    async def interrupt(**kw: object) -> None:
+        interrupted.append(True)
+
+    run.session.current_speech = handle  # type: ignore[misc]
+    run.session.interrupt = interrupt  # type: ignore[method-assign]
+    said: list[Line] = []
+    run.say = lambda line, **kw: said.append(line)  # type: ignore[method-assign]
+
+    rpc = SimpleNamespace(caller_identity="cand", method="interview.warn", payload="face_missing")
+    await run.on_rpc(rpc)  # type: ignore[arg-type]
+    assert interrupted == [True]
+    assert "face" in said[0].text and said[1].text == "Question 1?" and said[1].kind == "repeat"
+
+    # Being cut off by the warning isn't treated as the candidate talking over the question.
+    run._on_interrupted(question, "")
+    assert run._maybe_cut_in is None
+    last = api.events[-1]  # type: ignore[attr-defined]
+    assert last.type == "interrupted" and last.payload["by"] == "warning"

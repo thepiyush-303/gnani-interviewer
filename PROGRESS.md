@@ -2,7 +2,7 @@
 
 Where the build stands, phase by phase. Decisions live in [decisions.md](decisions.md); the phase plan is in [idea.md §7](idea.md). This file is updated as work is done (decisions.md D46).
 
-_Last updated: 2026-12-20 (Phase 5a built and tested with unit tests; not committed yet)._
+_Last updated: 2026-12-20 (demo track D1–D7 built and tested; committed locally, not pushed)._
 
 | Phase | What | Status | Branch |
 | --- | --- | --- | --- |
@@ -13,7 +13,47 @@ _Last updated: 2026-12-20 (Phase 5a built and tested with unit tests; not commit
 | 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged) | `phase-3a-voice-interview` |
 | 3b | Recording, recruiter's transcript view, deletion, hardening | Done, pushed (not merged) | `phase-3b-recording-transcripts` |
 | 4 | Natural conversation: turn-taking, interruptions, silences, requests, wording | Done, pushed (not merged) | `phase-4-natural-conversation` |
-| 5a | Interview director (rules first): follow-ups, time budget, warm-up, guardrails | Built, not committed | `phase-5-interview-director` |
+| 5a | Interview director (rules first): follow-ups, time budget, warm-up, guardrails | Done, pushed (not merged) | `phase-5-interview-director` |
+| Demo | Proctoring, camera and screen video, scorecard, integrity notes, decisions, evaluation quality, demo seed | Built, committed locally (not pushed) | `phase-6-demo-proctoring-evaluation` |
+
+---
+
+## Demo track: proctoring, evaluation, fairness ([DEMO_PLAN.md](DEMO_PLAN.md))
+
+**Goal:** what a demo video can show: a proctored candidate experience and trustworthy, evidence-backed evaluation.
+**Decisions:** Q23, D71–D77.
+
+### Candidate side (D1–D3)
+- [x] Proctoring setting per interview (on by default); device check asks for camera, entire-screen share (window or tab refused), a 3-second attention check and the candidate's agreement
+- [x] Full screen at Start; leaving the window, full screen, screen share or camera puts up a blocking screen and the AI pauses, then resumes
+- [x] Camera and screen recorded in the browser and uploaded in 5-second pieces (encrypted, checked with SHA-256); played in sync with the audio on the review page
+- [x] Attention signals from the camera (MediaPipe face landmarks): looking away, reading pattern, no face, more than one face; all are notes for a person
+- [x] Spoken warnings (Q24, D78–D81): the AI warns out loud when the face isn't visible (2 s), the candidate looks away while answering (2.5 s), a second face appears (1 s) or another voice is heard with the candidate's lips closed (1 s); every time, each also a note for the reviewer
+
+### Evaluation and review (D4–D5)
+- [x] Evaluator `rules-v1` (py-common, behind an `Evaluator` interface): verbatim quotes checked against the transcript, anchor match, why not higher/lower, coverage, band; name hidden from it
+- [x] Resists keyword stuffing, padding (repeated content), instructions hidden in answers; "I don't know" scored as such
+- [x] Scored automatically when an interview ends; re-evaluation keeps every version
+- [x] Review page: scorecard with clickable quotes, integrity notes with innocent causes, mark as reviewed, score override with a reason (the evaluator's score is kept), decision with a reason, blind-review switch; all audited
+- [x] Candidates tab shows band, score, note count and decision (only to people who may see interview content)
+
+### Fairness and calibration (D6)
+- [x] Golden set: 12 hand-scored cases (4 adversarial) plus name, gender-word and university swaps; quadratic weighted kappa
+- [x] **Evaluation quality** page and `GET /v1/evaluation/quality`: golden-set results, score spread per competency and override rate/direction from your own interviews; `make eval-check`
+
+### Demo kit (D7)
+- [x] `make demo-seed`: three finished candidates through the real API paths (strong advance, borderline with one note, do not advance with four notes)
+- [x] Shot list [docs/demo-script.md](docs/demo-script.md); README "Running the demo"
+
+### Checks (2026-12-20)
+- `make check`: all Python tests pass (505), ruff, mypy, ESLint, TypeScript, generated files up to date
+- Golden set: kappa 0.92, exact 98%, within one 98%, consistency 100%, every swap Δ 0; 3 of 4 adversarial cases pass
+
+### Not done yet, and honest limits
+- **Not tried in a browser by me:** full screen, screen share, camera, MediaPipe and the video panel need a person to click through (automated browsers can't grant screen sharing).
+- The golden set was used to tune the rules, so its agreement is optimistic. `confident_but_wrong` fails: rules judge an answer's structure, not whether it is correct.
+- The evaluator is rules, not Claude (no API access). The live monitor (D76) was not built.
+- Seeded interviews have no audio or video.
 
 ---
 

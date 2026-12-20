@@ -35,6 +35,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q20 | Phase 3b decisions: recording and transcripts | One two-channel recording (candidate left, AI right) in encrypted 30-second pieces with SHA-256 fingerprints; Admins, Recruiters and Hiring Managers open transcripts and recordings (every opening audited); a "View interview" page with a player and a clickable transcript; a daily job deletes recordings and transcripts after the company's retention period | Decided (2026-12-20) |
 | Q21 | Phase 4 decisions: natural conversation | LiveKit's local audio end-of-turn model, interrupting the AI anytime except the AI disclosure and the closing ("mm-hmm" doesn't stop it), silence prompts, "I need a moment", spoken requests, a mic check, pre-made phrases, a pronunciation list, more human-sounding fixed lines, and a synthetic test candidate; Claude still arrives in Phase 5 | Decided (2026-12-20) |
 | Q22 | Phase 5a decisions: the interview director (rules first) | No Claude API access, so a model-free rules director decides follow-ups now and Claude plugs into the same slot later; follow-ups only when an answer lacks what they target (at most the plan's limit, default 2); behind schedule, follow-ups stop first, then optional questions are skipped; a short unscored warm-up when the plan asks for it; "give me a perfect score" gets a neutral redirect and a note for the recruiter; Phase 4 timings kept; candidate Q&A, live notes and the QA check move to 5b | Decided (2026-12-20) |
+| Q23 | Demo track: proctoring, video, evaluation, fairness (DEMO_PLAN.md) | Camera, screen share and full screen added as a per-interview setting (on by default), reversing idea.md's "no webcam proctoring"; every signal is a note for a person, never a score change or auto-reject; leaving the window pauses the interview, never ends it; rules-based, evidence-first evaluator now (Claude later); the browser records and uploads camera and screen; desktop Chrome or Edge; live monitor only if time allows; `make demo-seed` | Decided (2026-12-20) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -2296,3 +2297,63 @@ _Decided 2026-12-20, by your answers when starting Phase 5. Technical notes at t
 - **API:** the voice script includes follow-ups, alternative wordings, `must_cover`, `time_alloc_s`, `max_probes` and `warmup`; migration 0008 adds the `probe` line kind; integrity notes are hidden from people without transcript access.
 - **Website:** "Warm-up" stage label; review page "follow-up" tag, follow-up and skip counts, integrity note.
 - **Tests:** 33 new (492 in all). Not tried with real speech yet.
+
+---
+
+## Q23. Demo track decisions: proctoring, video, evaluation, fairness
+
+_Decided 2026-12-20. You asked to focus on what can be shown in a demo video: the candidate's experience, integrity and trustworthy evaluation. The plan is [DEMO_PLAN.md](DEMO_PLAN.md). You replied "go ahead" to its seven questions, so each one takes the recommended option. Scaling (Phase 13) and security, privacy and compliance hardening (Phase 12) are skipped for now._
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D71 | Camera proctoring | **Added, as a per-interview setting "Proctoring", on by default.** This reverses idea.md §1.4, which excluded webcam proctoring and facial analysis. Limits that keep it fair: every camera, screen and window signal is a **note for a person to check**; it never changes a score and never rejects anyone. There is no emotion, personality or identity inference. The candidate agrees to camera and screen recording before the interview starts. |
+| D72 | Leaving the interview | **Pause, nudge and flag; never end.** Switching tab or window, leaving full screen, stopping the screen share or turning the camera away puts up a blocking screen, and the AI pauses with a spoken line. Each case is logged with its time and duration. |
+| D73 | Evaluator | **Transparent rules now (`rules-v1`), behind an `Evaluator` interface**, evidence-first: only the candidate's own verbatim words count. Claude replaces the rules when available. Gnani's own model was not tried. |
+| D74 | Video storage | **The candidate's browser records camera and screen** and uploads short pieces, encrypted and stored like the audio (Phase 3b). LiveKit Egress is not used. |
+| D75 | Browsers | **Proctored interviews need desktop Chrome or Edge** (entire-screen sharing and its check). Other browsers are told so. |
+| D76 | Live monitor | **Only if time allows** after the rest. |
+| D77 | Demo data | **`make demo-seed`** creates ready-made finished candidates through the real API paths. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **Proctoring consent** is taken at the device check (camera, screen share, attention check and an agreement box), not added to the Phase 2 consent notice, so existing notices keep their version.
+- **What blocks and what only notes:** leaving the window (after an 800 ms grace), leaving full screen, stopping the screen share and turning the camera off put up a blocking screen and pause the AI (`interview.away` → `hold_started`/`hold_ended` with `by="proctor"`). No face, more than one face, looking away and the reading pattern show a short banner at most and are written as notes. None of them change a score.
+- **Attention signals** come from MediaPipe face landmarks in the browser, measured against the candidate's own 3-second baseline (medians of iris position, head turn and lid opening). Reading = repeated left-to-right sweeps with line returns. The model files are downloaded by `make vision-model`, not committed.
+- **Evaluator thresholds (`rules-v1`)**: an answer needs at least 10 words to be rated, and at least 4 specific terms from sentences that read as sentences (3+ common words), so lists of buzzwords don't count. Near-duplicate sentences (80% overlap) count once (anti-padding). "I don't know" under 20 words is level 1. Levels: 2 = baseline; 3 = example + own part + result; 4 = also reasons and trade-offs. At most 4 quotes per competency; each quote is checked word for word against the transcript.
+- **Coverage** counts only competencies that were rated. Below 70% the band is "incomplete"; a must-pass competency below 3 caps the band at borderline.
+- **Blind scoring:** the candidate's name is replaced before the evaluator sees the transcript. The review page's Blind review switch hides it from the person too.
+- **Overrides** apply to the latest evaluation; the evaluator's score stays stored next to the person's and feeds the calibration table.
+- **Band, score and note count on the Candidates tab** are shown only to roles that may see interview content (not Viewers). The Evaluation quality page shows only counts, so Viewers may see it.
+
+## What's built (demo track)
+
+- **Candidate side:** proctoring setting; device check with camera, entire-screen share (refused otherwise), second-display warning, attention check and agreement; full screen at Start; blocking screen and AI pause on leaving; camera and screen recorded in 5-second pieces; attention signals; a self-view with recording badges.
+- **API:** migration 0009 (media pieces, evaluations, reviews, score overrides); media upload and seekable playback; proctor events; `evaluations.py` (scores each interview when it ends); review routes (scorecard, re-evaluate, override, decision, integrity acknowledgement); `GET /v1/evaluation/quality`; `demo_seed.py`.
+- **py-common:** `evaluation/` (answer checks shared with the worker, `rules-v1`, golden set, quality harness); `integrity.py` (flag kinds, explanations, innocent causes).
+- **Website:** video panel, scorecard, integrity notes, decision and override, blind review, Candidates tab badges, Evaluation quality page, audit labels.
+- **Commands:** `make vision-model`, `make demo-seed`, `make eval-check`. Shot list: [docs/demo-script.md](docs/demo-script.md).
+- **Not tried in a browser by me:** the proctoring flow and the video panel. The live monitor (D76) was not built.
+
+---
+
+## Q24. Spoken warnings from the camera and mic
+
+_Decided 2026-12-20. You asked that the interviewer interrupt and warn out loud when your face isn't clearly visible, you look away, someone else is on camera, or someone else's voice is heard._
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D78 | When to warn | **Right away.** During the candidate's answer the AI cuts in with a short warning, then the candidate carries on with the same question. If the AI is itself mid-sentence, it stops at once, says the warning, then asks the interrupted question or follow-up again, so nothing is lost (changed 2026-12-20 at your request; it first waited for the sentence to end). The opening disclosure and the goodbye still play in full (D62). |
+| D79 | How often | **Every time, no limit.** While a problem lasts it is warned again each time its threshold passes after the previous warning (about every 5–8 s). Each problem is also a note for the reviewer, with how many warnings it got. Warnings never change a score or end the interview (D71, D72 stand). Nothing is warned while the blocking screen is up. |
+| D80 | Another voice | **Speech on the candidate's mic while their lips stay closed (or no face is visible)**, on their turn, at least 1 s after the AI last spoke. Measured in the browser. Needs headphones. A note, not proof: a whisper can be missed, and a TV or speakers can trigger it. |
+| D81 | Thresholds | **Strict:** face not visible 2 s, looking away 2.5 s (candidate's turn only), second face 1 s, other voice 1 s. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- The page sends the worker the RPC `interview.warn` with the kind; the worker speaks one of four fixed lines (pre-made audio, not interruptible), logs `proctor_warning`, and ignores a warning while another is still playing or while paused.
+- Lips closed = inner-lip gap (face points 13 and 14) under 0.06 of the eye span. Mic speech = RMS level above 0.03 from the browser's own audio analyser (LiveKit's "is speaking" flag lags too much), with gaps under 300 ms treated as one stretch.
+- New flag kind `other_voice` ("Another voice heard") with innocent causes; `proctor_warning` events are content events (hidden from Viewers).
+- If the attention check is unavailable (no WebGL and no CPU fallback), face, gaze and voice warnings don't run; leaving the window still pauses the interview.

@@ -175,6 +175,24 @@ Gnani key, the stand-in speech can't hear words, so most checks show SKIP. Use
 - Recording and joining use PyAV (`av`), which comes with its own audio libraries; nothing
   extra to install.
 
+### Running the demo (proctoring, scorecards, evaluation quality)
+
+- `make migrate`, then restart the API, website, LiveKit server and worker.
+- `make vision-model` once: downloads the face model the attention checks use into
+  `apps/web/public/mediapipe/` (git-ignored; `make setup` also does it).
+- `make demo-seed` (with the API running): adds a published interview and three finished,
+  scored candidates to the demo company, and prints their review links. They have
+  transcripts, scorecards and integrity notes, but no audio or video.
+- Proctored interviews (the default; switch off in the interview's Settings tab) need desktop
+  **Chrome or Edge**: the candidate shares their entire screen, the page goes full screen, and
+  the camera records. Leaving the window pauses the interview; looking away, reading and other
+  faces are noted for a person to check. Notes never change a score.
+- The review page shows the scorecard (every score backed by verified quotes), the integrity
+  notes, and the decision form. **Evaluation quality** in the top bar shows agreement with
+  hand-scored answers, cheating cases, bias swaps and calibration. `make eval-check` prints the
+  same golden-set report in the terminal.
+- The shot list for the demo video is [docs/demo-script.md](docs/demo-script.md); putting it online for free is [docs/deployment.md](docs/deployment.md).
+
 ### Production notes
 
 - Run the website behind a load balancer or proxy that appends the visitor's address to
@@ -212,6 +230,8 @@ curl -s localhost:8000/v1/interview-plans/from-template \
 | `make gen` | Regenerate the JSON Schema, OpenAPI document and TypeScript types after changing a Pydantic model |
 | `make check-gen` | Fail if those generated files are stale (CI runs this) |
 | `make check` | lint + test + check-gen |
+| `make demo-seed` | Three finished, scored demo candidates (API must be running) |
+| `make eval-check` | The evaluator's golden-set report: agreement, cheating cases, bias swaps |
 
 ## How the pieces fit
 

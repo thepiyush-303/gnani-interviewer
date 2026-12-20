@@ -51,6 +51,8 @@ EventType = Literal[
     "probe_asked",
     "question_skipped",
     "integrity_flag",
+    # Demo track: a spoken warning about the camera or mic (decisions.md Q24)
+    "proctor_warning",
     "heartbeat",
 ]
 """``heartbeat`` is not stored; it only tells the API the worker is still there."""

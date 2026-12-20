@@ -326,6 +326,10 @@ function ReadyStep({
   async function start() {
     setBusy(true);
     setError(null);
+    // Full screen needs the click itself, so it comes before anything is awaited (D71).
+    if (view.proctoring && !document.fullscreenElement) {
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
     try {
       await call(api.POST("/v1/candidate/start", { body: { token } }));
       onChange(await call(api.POST("/v1/candidate/open", { body: { token } })));
@@ -354,6 +358,12 @@ function ReadyStep({
               {view.attempts_left === 1 ? "You have one attempt." : `You have ${view.attempts_left} attempts.`} Leaving
               the page or losing the connection ends the attempt you&apos;re on.
             </li>
+            {view.proctoring && (
+              <li>
+                The interview runs in full screen, with your camera on and your entire screen shared. Leaving the window
+                pauses the interview and is noted for the reviewer.
+              </li>
+            )}
           </ul>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div>

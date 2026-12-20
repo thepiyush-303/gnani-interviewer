@@ -99,6 +99,16 @@ export type RecordingInfo = Schemas["RecordingOut"];
 export type SessionHealth = Schemas["HealthOut"];
 export type LatencySummary = Schemas["LatencySummary"];
 
+// Scorecard, integrity notes and decisions (DEMO_PLAN.md D4-D5)
+export type SessionReviewData = Schemas["ReviewOut"];
+export type Scorecard = Schemas["Scorecard"];
+export type CompetencyScore = Schemas["CompetencyScore"];
+export type Evidence = Schemas["Evidence"];
+export type ScorePoint = Schemas["Point"];
+export type IntegrityFlag = Schemas["FlagOut"];
+export type ScoreOverrideRow = Schemas["OverrideOut"];
+export type Band = NonNullable<Schemas["ReviewOut"]["band"]>;
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

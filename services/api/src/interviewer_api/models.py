@@ -602,6 +602,99 @@ class RecordingSegment(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+MEDIA_KINDS = ("camera", "screen")
+DECISIONS = ("advance", "hold", "reject")
+
+
+class MediaChunk(Base):
+    """A few seconds of the candidate's camera or screen, recorded by their browser
+    (decisions.md D74). One recorder run is a ``take``, named by the interview clock when it
+    started; its chunks joined in order make one WebM file. Encrypted like the audio."""
+
+    __tablename__ = "media_chunks"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        UniqueConstraint("session_id", "kind", "take", "seq"),
+        CheckConstraint(_in("kind", MEDIA_KINDS), name="kind"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    take: Mapped[int] = mapped_column(Integer)
+    """The interview clock (ms) when this recorder started; also where the take begins."""
+    seq: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    storage_key: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class SessionEvaluation(Base):
+    """One evaluation of an attempt (idea.md EVAL-12). Never changed: re-evaluating adds a
+    version. ``result`` is the scorecard with its verbatim evidence."""
+
+    __tablename__ = "session_evaluations"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (UniqueConstraint("session_id", "version"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int] = mapped_column(Integer)
+    evaluator: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict[str, Any]] = mapped_column()
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class SessionReview(Base):
+    """A person's decision on an attempt, and their acknowledgement of its integrity notes."""
+
+    __tablename__ = "session_reviews"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (CheckConstraint(_in("decision", DECISIONS), name="decision"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), unique=True
+    )
+    decision: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[dt.datetime | None]
+    integrity_ack_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    integrity_ack_at: Mapped[dt.datetime | None]
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class ScoreOverride(Base):
+    """A reviewer changed a competency score, with a reason (idea.md REV-08). Kept for
+    calibration: how often people disagree with the evaluator, and which way."""
+
+    __tablename__ = "score_overrides"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    evaluation_version: Mapped[int] = mapped_column(Integer)
+    competency_id: Mapped[str] = mapped_column(Text)
+    ai_score: Mapped[int | None] = mapped_column(Integer)
+    score: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 TENANT_TABLES = (
     "organizations",
     "org_keys",
@@ -620,6 +713,10 @@ TENANT_TABLES = (
     "session_turns",
     "session_events",
     "recording_segments",
+    "media_chunks",
+    "session_evaluations",
+    "session_reviews",
+    "score_overrides",
 )
 PLATFORM_TABLES = ("users", "login_tokens", "user_sessions", "email_outbox")
 """Not tenant-scoped: no org_id, no row-level security."""

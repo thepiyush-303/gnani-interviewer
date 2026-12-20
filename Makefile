@@ -7,7 +7,7 @@ OPENAPI   := packages/ts-client/openapi.json
 TS_SCHEMA := packages/ts-client/src/schema.ts
 GEN_CHECK := $(CURDIR)/.gen-check
 
-.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent synthetic purge gen check-gen lint test check
+.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent synthetic demo-seed eval-check vision-model purge gen check-gen lint test check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -15,6 +15,10 @@ help: ## List targets
 setup: ## Install Python and Node dependencies
 	uv sync
 	$(PNPM) install
+	./scripts/vision-model.sh
+
+vision-model: ## Download the face model for the attention checks into apps/web/public/mediapipe/
+	./scripts/vision-model.sh
 
 env: ## Create .env with fresh local secrets, or add new settings to it (never changes a line)
 	uv run python scripts/init_env.py
@@ -43,6 +47,12 @@ dev-agent: ## Run the voice worker (needs the API and the LiveKit server)
 
 synthetic: ## Run the synthetic candidate against the running API, LiveKit server and worker (Phase 4)
 	uv run python -m interviewer_agent.synthetic
+
+demo-seed: ## Add three finished, evaluated interviews to the demo company (needs the API running)
+	uv run python -m interviewer_api.demo_seed
+
+eval-check: ## Score the golden set: agreement with people, cheating cases, bias swaps
+	uv run python -m interviewer_common.evaluation.quality
 
 gen: ## Regenerate JSON Schema, OpenAPI and TypeScript types from the Python models
 	uv run python -m interviewer_common.schema_export $(SCHEMA)

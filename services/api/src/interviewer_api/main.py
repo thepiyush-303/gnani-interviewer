@@ -18,10 +18,12 @@ from interviewer_api.routes import (
     candidate,
     candidates,
     dev,
+    evaluation,
     health,
     interviews,
     library,
     plans,
+    review,
     sessions,
     team,
     voice,
@@ -97,6 +99,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(audit_log.router)
     app.include_router(voice.router)
     app.include_router(sessions.router)
+    app.include_router(review.router)
+    app.include_router(evaluation.router)
     # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
     app.include_router(dev.router)
     return app

@@ -34,7 +34,11 @@ PLAYBACK_BITRATE = 32_000
 MAX_PIECE_BYTES = 4 * 1024 * 1024
 """A 30-second piece is about 120 kB; anything near this is not a recording piece."""
 
-_KEY = re.compile(r"^[0-9a-f-]{36}/[0-9a-f-]{36}/\d{5}\.opus\.enc$")
+_KEY = re.compile(
+    r"^[0-9a-f-]{36}/[0-9a-f-]{36}/(\d{5}\.opus|(camera|screen)-\d{9}-\d{5}\.webm)\.enc$"
+)
+MAX_MEDIA_CHUNK_BYTES = 8 * 1024 * 1024
+"""A 5-second camera or screen chunk is a few hundred kB."""
 
 
 class RecordingStore(Protocol):
@@ -99,6 +103,15 @@ def piece_key(org_id: uuid.UUID, session_id: uuid.UUID, segment_no: int) -> str:
 def piece_field(session_id: uuid.UUID, segment_no: int) -> str:
     """Encryption context: a piece copied to another attempt or position won't decrypt."""
     return f"recording_segment.audio:{session_id}:{segment_no}"
+
+
+def media_key(org_id: uuid.UUID, session_id: uuid.UUID, kind: str, take: int, seq: int) -> str:
+    return f"{org_id}/{session_id}/{kind}-{take:09d}-{seq:05d}.webm.enc"
+
+
+def media_field(session_id: uuid.UUID, kind: str, take: int, seq: int) -> str:
+    """Encryption context, as for audio pieces: a chunk only decrypts in its own place."""
+    return f"media_chunk.{kind}:{session_id}:{take}:{seq}"
 
 
 def sha256_hex(data: bytes) -> str:
@@ -197,4 +210,29 @@ def join_pieces(pieces: Iterable[tuple[int, bytes]]) -> bytes:
         flush(None)
         if stream is None:
             raise ValueError("no audio in the pieces")
+    return out_buf.getvalue()
+
+
+def remux_webm(data: bytes) -> bytes:
+    """Join a browser recorder's chunks (already concatenated) into a seekable WebM.
+
+    The browser's recorder writes one long stream with no index, so players can't seek in
+    it. Copying the packets into a new file (no re-encoding) adds the index and duration.
+    A chunk lost in the middle ends the video there: everything before it still plays.
+    """
+    out_buf = io.BytesIO()
+    with av.open(io.BytesIO(data), "r") as source:
+        video = source.streams.video[0]
+        with av.open(out_buf, "w", format="webm") as out:
+            stream = out.add_stream_from_template(video)
+            last = -1
+            try:
+                for packet in source.demux(video):
+                    if packet.dts is None or packet.pts is None or packet.dts <= last:
+                        continue
+                    last = packet.dts
+                    packet.stream = stream
+                    out.mux(packet)
+            except av.error.FFmpegError:
+                pass  # a lost or cut chunk: keep what came before
     return out_buf.getvalue()

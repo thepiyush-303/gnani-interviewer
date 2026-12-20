@@ -1,5 +1,6 @@
 import type {
   AccommodationOption,
+  Band,
   CandidateRequestRow,
   CandidateStatus,
   DoNotConsider,
@@ -137,3 +138,34 @@ export function formatClock(ms: number): string {
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+/** The scorecard's recommendation, in plain words (DEMO_PLAN.md D4). A person still decides. */
+export const BAND_LABEL: Record<Band, string> = {
+  strong_advance: "Strong advance",
+  advance: "Advance",
+  borderline: "Borderline",
+  do_not_advance: "Do not advance",
+  incomplete: "Not enough evidence",
+};
+
+export const BAND_VARIANT: Record<Band, "success" | "secondary" | "warning" | "destructive" | "outline"> = {
+  strong_advance: "success",
+  advance: "success",
+  borderline: "warning",
+  do_not_advance: "destructive",
+  incomplete: "outline",
+};
+
+export const DECISION_LABEL: Record<"advance" | "hold" | "reject", string> = {
+  advance: "Advanced",
+  hold: "On hold",
+  reject: "Rejected",
+};
+
+/** The anchor scale used by every competency (1–4). */
+export const SCORE_LEVEL_LABEL: Record<number, string> = {
+  1: "1 · No evidence",
+  2: "2 · Basic",
+  3: "3 · Solid",
+  4: "4 · Strong",
+};

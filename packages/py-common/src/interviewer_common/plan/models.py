@@ -275,6 +275,9 @@ class InterviewSettings(_Strict):
     warmup: bool = True
     practice_question: bool = True
     candidate_qa: bool = True
+    proctoring: bool = True
+    """Camera, entire-screen sharing and full screen during the interview (decisions.md D71).
+    Every signal is a note for a person to check, never a score."""
 
 
 class SchedulingMode(StrEnum):

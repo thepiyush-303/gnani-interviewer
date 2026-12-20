@@ -38,6 +38,7 @@ function Frame({ children }: { children: ReactNode }) {
 
   const nav = [
     { href: "/app", label: "Interviews", show: true },
+    { href: "/app/evaluation", label: "Evaluation quality", show: true },
     { href: "/app/team", label: "Team", show: true },
     { href: "/app/audit", label: "Audit log", show: can("audit.read") },
     { href: "/app/settings", label: "Settings", show: true },

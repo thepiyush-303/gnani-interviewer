@@ -39,6 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
   duration_min: "Length",
   max_probes: "Follow-ups per question",
   warmup: "Warm-up question",
+  proctoring: "Proctoring",
   practice_question: "Practice question",
   candidate_qa: "Time for the candidate's questions",
 };
@@ -46,7 +47,7 @@ const FIELD_LABEL: Record<string, string> = {
 // Fields worth showing for each section, in order. Others (ids, provenance) are left out.
 const SHOWN: Record<RunChange["section"], string[]> = {
   role: ["title", "level", "duration_min"],
-  settings: ["max_probes", "warmup", "practice_question", "candidate_qa"],
+  settings: ["max_probes", "warmup", "practice_question", "candidate_qa", "proctoring"],
   competencies: ["name", "definition", "weight", "must_pass", "job_relatedness", "signals", "anchors"],
   questions: ["text", "competency_ids", "time_alloc_s", "must_cover", "type", "expected_signals", "probes", "variants"],
   screening: ["text", "answer_type", "options", "flag_if"],

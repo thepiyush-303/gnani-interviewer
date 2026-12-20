@@ -50,6 +50,12 @@ const ACTION_LABEL: Record<string, string> = {
   "interview.session_ended": "Interview ended",
   "interview.transcript_opened": "Transcript viewed",
   "interview.recording_opened": "Recording played",
+  "interview.video_opened": "Interview video opened",
+  "interview.scorecard_opened": "Scorecard opened",
+  "interview.re_evaluated": "Evaluated again",
+  "interview.score_overridden": "Score changed by a person",
+  "interview.decision_made": "Decision made",
+  "interview.integrity_acknowledged": "Integrity notes reviewed",
   "retention.content_deleted": "Recording or transcript deleted (retention)",
 };
 
