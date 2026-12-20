@@ -2986,7 +2986,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "proctor_setup" | "focus_lost" | "fullscreen_exit" | "screen_share_stopped" | "camera_off" | "face_missing" | "multiple_faces" | "looking_away" | "possible_reading";
+            type: "proctor_setup" | "focus_lost" | "fullscreen_exit" | "screen_share_stopped" | "camera_off" | "face_missing" | "multiple_faces" | "looking_away" | "possible_reading" | "other_voice";
             /** Clock Ms */
             clock_ms?: number | null;
             /** Payload */

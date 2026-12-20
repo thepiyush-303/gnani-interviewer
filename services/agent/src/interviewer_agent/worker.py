@@ -74,6 +74,7 @@ from interviewer_agent.script import (
     NUDGE,
     OFFER_REPEAT,
     STATIC_LINES,
+    WARNINGS,
     CandidateTurn,
     InterviewDirector,
     Line,
@@ -137,6 +138,7 @@ RPC_HOLD = "interview.hold"
 RPC_RESUME = "interview.resume"
 RPC_MIC = "interview.mic"
 RPC_AWAY = "interview.away"
+RPC_WARN = "interview.warn"
 """The candidate's page: ``away`` when they left the window (D72), ``back`` when they return."""
 
 
@@ -668,6 +670,8 @@ class InterviewRun:
             return json.dumps({"ok": True})
         if data.method == RPC_AWAY:
             return await self._on_away(data.payload == "away")
+        if data.method == RPC_WARN:
+            return self._on_warn(data.payload)
         if data.method == RPC_MIC:
             silent = data.payload == "silent"
             if silent != self._mic_silent:
@@ -715,6 +719,21 @@ class InterviewRun:
         self._end_hold("proctor", already=True)
         if line is not None:
             self.say(line)
+        return json.dumps({"ok": True})
+
+    def _on_warn(self, kind: str) -> str:
+        """The page saw or heard something (D78-D81): warn out loud. During the candidate's
+        answer it cuts in at once; if the AI is mid-sentence, it follows straight after."""
+        d = self.director
+        if self._away or d.on_hold or d.finished:
+            return json.dumps({"ok": False})
+        if any(not h.done() and line.text in WARNINGS.values() for h, line in self._speeches):
+            return json.dumps({"ok": False})  # one warning at a time
+        line = d.warning(kind)
+        if line is None:
+            return json.dumps({"ok": False})
+        self.event("proctor_warning", warning=kind, question_id=line.question_id)
+        self.say(line)
         return json.dumps({"ok": True})
 
     def _end_hold(self, by: str, *, already: bool = False) -> None:
@@ -1059,7 +1078,7 @@ async def entrypoint(ctx: JobContext) -> None:
     if script.recording:  # only with the candidate's recording consent (the API decides)
         api.on_piece_lost = run.on_piece_lost
         await run.start_recording(settings)
-    for method in (RPC_REPEAT, RPC_END, RPC_HOLD, RPC_RESUME, RPC_MIC, RPC_AWAY):
+    for method in (RPC_REPEAT, RPC_END, RPC_HOLD, RPC_RESUME, RPC_MIC, RPC_AWAY, RPC_WARN):
         ctx.room.local_participant.register_rpc_method(method, run.on_rpc)
     ctx.room.on("participant_disconnected", run.on_participant_left)
     # Pre-made phrases load (or are made, the first time) while the candidate joins.

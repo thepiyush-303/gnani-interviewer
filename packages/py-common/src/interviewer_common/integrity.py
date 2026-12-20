@@ -23,6 +23,7 @@ ProctorEventType = Literal[
     "multiple_faces",
     "looking_away",
     "possible_reading",
+    "other_voice",
 ]
 PROCTOR_EVENT_TYPES: tuple[str, ...] = ProctorEventType.__args__  # type: ignore[attr-defined]
 
@@ -110,10 +111,23 @@ FLAG_KINDS: dict[str, FlagKind] = {
         ),
         severity="medium",
     ),
+    "other_voice": FlagKind(
+        label="Another voice heard",
+        explanation=(
+            "The microphone picked up speech while the camera saw the candidate's lips "
+            "closed, or no face at all. The interviewer warned out loud."
+        ),
+        innocent_causes=(
+            "A TV or someone talking nearby, speakers instead of headphones, or speaking "
+            "with little lip movement. Listen to the recording at this moment."
+        ),
+        severity="medium",
+    ),
 }
 """Kinds shown as flags. ``proctor_setup`` is context, not a flag."""
 
-CONTENT_EVENT_TYPES = frozenset({"integrity_flag", *PROCTOR_EVENT_TYPES})
+CONTENT_EVENT_TYPES = frozenset({"integrity_flag", "proctor_warning", *PROCTOR_EVENT_TYPES})
+"""They describe the candidate, so only people who may see the transcript see them."""
 """About the candidate, not the technology: shown only to people who may see the transcript."""
 
 

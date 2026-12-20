@@ -91,6 +91,16 @@ AWAY = (
 MIC_SILENT = (
     "I can't hear anything from your microphone. Please check that it's connected and not muted."
 )
+# Spoken when the candidate's page notices something on camera or mic (decisions.md D78-D81).
+# Firm but neutral: they describe what was seen or heard, never accuse.
+WARNINGS: dict[str, str] = {
+    "face_missing": "I can't see your face clearly. Please stay in front of the camera.",
+    "looking_away": "Please keep your eyes on the screen while you answer.",
+    "multiple_faces": "I can see someone else with you. The interview needs to be done alone.",
+    "other_voice": (
+        "I can hear another voice. Please make sure you're alone and answering by yourself."
+    ),
+}
 STATIC_LINES = (
     NUDGE,
     OFFER_REPEAT,
@@ -103,6 +113,7 @@ STATIC_LINES = (
     MIC_SILENT,
     AWAY,
     FEEDBACK,
+    *WARNINGS.values(),
 )
 
 
@@ -551,6 +562,16 @@ class InterviewDirector:
             return None
         self.on_hold = True
         return Line(text=AWAY, kind="prompt", question_id=self.current_question_id)
+
+    def warning(self, kind: str) -> Line | None:
+        """The candidate's page saw or heard something (D78): say so, then let them carry on.
+        Nothing about the interview's progress changes."""
+        text = WARNINGS.get(kind)
+        if text is None or self.finished:
+            return None
+        return Line(
+            text=text, kind="prompt", question_id=self.current_question_id, interruptible=False
+        )
 
     def mic_silent(self) -> Line | None:
         if self.finished:

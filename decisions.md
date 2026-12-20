@@ -2335,3 +2335,25 @@ _Decided 2026-12-20. You asked to focus on what can be shown in a demo video: th
 - **Website:** video panel, scorecard, integrity notes, decision and override, blind review, Candidates tab badges, Evaluation quality page, audit labels.
 - **Commands:** `make vision-model`, `make demo-seed`, `make eval-check`. Shot list: [docs/demo-script.md](docs/demo-script.md).
 - **Not tried in a browser by me:** the proctoring flow and the video panel. The live monitor (D76) was not built.
+
+---
+
+## Q24. Spoken warnings from the camera and mic
+
+_Decided 2026-12-20. You asked that the interviewer interrupt and warn out loud when your face isn't clearly visible, you look away, someone else is on camera, or someone else's voice is heard._
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D78 | When to warn | **Right away.** During the candidate's answer the AI cuts in with a short warning, then the candidate carries on with the same question. If the AI is itself mid-sentence (reading a question, say), the warning follows straight after it, so the question isn't lost. |
+| D79 | How often | **Every time, no limit.** While a problem lasts it is warned again each time its threshold passes after the previous warning (about every 5–8 s). Each problem is also a note for the reviewer, with how many warnings it got. Warnings never change a score or end the interview (D71, D72 stand). Nothing is warned while the blocking screen is up. |
+| D80 | Another voice | **Speech on the candidate's mic while their lips stay closed (or no face is visible)**, on their turn, at least 1 s after the AI last spoke. Measured in the browser. Needs headphones. A note, not proof: a whisper can be missed, and a TV or speakers can trigger it. |
+| D81 | Thresholds | **Strict:** face not visible 2 s, looking away 2.5 s (candidate's turn only), second face 1 s, other voice 1 s. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- The page sends the worker the RPC `interview.warn` with the kind; the worker speaks one of four fixed lines (pre-made audio, not interruptible), logs `proctor_warning`, and ignores a warning while another is still playing or while paused.
+- Lips closed = inner-lip gap (face points 13 and 14) under 0.06 of the eye span. Mic speech = RMS level above 0.03 from the browser's own audio analyser (LiveKit's "is speaking" flag lags too much), with gaps under 300 ms treated as one stretch.
+- New flag kind `other_voice` ("Another voice heard") with innocent causes; `proctor_warning` events are content events (hidden from Viewers).
+- If the attention check is unavailable (no WebGL and no CPU fallback), face, gaze and voice warnings don't run; leaving the window still pauses the interview.

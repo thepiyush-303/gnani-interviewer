@@ -31,4 +31,7 @@ async def test_demo_seed(
         "possible_reading",
         "looking_away",
         "integrity_flag",
+        "other_voice",
     }
+    voice = next(f for f in review["integrity"]["flags"] if f["type"] == "other_voice")
+    assert voice["label"] == "Another voice heard" and voice["detail"]["warned"] == 2

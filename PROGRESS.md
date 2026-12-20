@@ -28,6 +28,7 @@ _Last updated: 2026-12-20 (demo track D1–D7 built and tested; committed locall
 - [x] Full screen at Start; leaving the window, full screen, screen share or camera puts up a blocking screen and the AI pauses, then resumes
 - [x] Camera and screen recorded in the browser and uploaded in 5-second pieces (encrypted, checked with SHA-256); played in sync with the audio on the review page
 - [x] Attention signals from the camera (MediaPipe face landmarks): looking away, reading pattern, no face, more than one face; all are notes for a person
+- [x] Spoken warnings (Q24, D78–D81): the AI warns out loud when the face isn't visible (2 s), the candidate looks away while answering (2.5 s), a second face appears (1 s) or another voice is heard with the candidate's lips closed (1 s); every time, each also a note for the reviewer
 
 ### Evaluation and review (D4–D5)
 - [x] Evaluator `rules-v1` (py-common, behind an `Evaluator` interface): verbatim quotes checked against the transcript, anchor match, why not higher/lower, coverage, band; name hidden from it

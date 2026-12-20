@@ -8974,7 +8974,8 @@
               "face_missing",
               "multiple_faces",
               "looking_away",
-              "possible_reading"
+              "possible_reading",
+              "other_voice"
             ],
             "title": "Type"
           },

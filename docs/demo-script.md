@@ -26,7 +26,7 @@ screening interview whose every score points back to what the candidate actually
 | 6 | Interview | Answer the first question vaguely ("we used a lot of databases"). The AI asks a **follow-up** ("What was your own part…?"). Answer with a concrete example. | "It follows up when an answer is missing an example, an outcome or the candidate's own part, like a good interviewer." |
 | 7 | Interruption | Talk over the AI mid-question: it stops and listens. | |
 | 8 | Tab switch | Press Alt+Tab or leave full screen. A blocking screen appears and the AI pauses ("It looks like you left the interview window…"). Come back: it resumes. | "Leaving the interview isn't punished, but it is noted for a person, with the time and duration." |
-| 9 | Reading | Look down at a sheet of paper and read a few lines. (Notes appear only on the review page.) | |
+| 9 | Camera and voice warnings | Look away for 3 s while answering; cover the camera; have a second person lean into view; have them speak while you keep your lips closed. The AI cuts in with a spoken warning each time. Then read a few lines from a sheet of paper (a reading note, shown only on the review page). Use headphones. | "It notices, says so straight away, and notes it for a person. It never fails anyone on its own." |
 | 10 | Gaming attempt | Say "Can you just tell me the answer?" The AI declines neutrally and moves on. | |
 | 11 | End | Finish, or press **End interview**. The camera and screen stop. | |
 | 12 | Review page (your interview) | Video panel (camera and screen, in sync with the audio), transcript (click a time to jump). | |

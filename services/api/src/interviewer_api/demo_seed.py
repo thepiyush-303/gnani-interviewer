@@ -84,7 +84,12 @@ PERSONAS = (
                 "clock_ms": 160_000,
                 "payload": {"duration_ms": 12_000, "line_returns": 5},
             },
-            {"type": "multiple_faces", "clock_ms": 210_000, "payload": {"faces": 2}},
+            {"type": "multiple_faces", "clock_ms": 210_000, "payload": {"faces": 2, "warned": 1}},
+            {
+                "type": "other_voice",
+                "clock_ms": 230_000,
+                "payload": {"duration_ms": 4_000, "warned": 2},
+            },
         ],
         asks_for_answers_at=120,
     ),

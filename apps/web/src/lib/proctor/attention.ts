@@ -13,7 +13,15 @@
 
 import type { FaceLandmarker as FaceLandmarkerType, NormalizedLandmark } from "@mediapipe/tasks-vision";
 
-export type Sample = { faces: number; yaw: number; pitch: number; gazeX: number; gazeY: number };
+export type Sample = {
+  faces: number;
+  yaw: number;
+  pitch: number;
+  gazeX: number;
+  gazeY: number;
+  /** Gap between the inner lips, relative to the eye span (so distance doesn't matter). */
+  mouthOpen: number;
+};
 export type Baseline = { yaw: number; pitch: number; gazeX: number; gazeY: number };
 
 const BASE = "/mediapipe";
@@ -33,6 +41,11 @@ const R_TOP = 159;
 const R_BOTTOM = 145;
 const L_TOP = 386;
 const L_BOTTOM = 374;
+const LIP_TOP = 13;
+const LIP_BOTTOM = 14;
+
+/** Below this the lips count as closed. Speech opens them well past it within a second. */
+export const LIPS_CLOSED = 0.06;
 
 function ratio(value: number, a: number, b: number): number {
   const lo = Math.min(a, b);
@@ -52,14 +65,10 @@ function measure(points: NormalizedLandmark[]): Omit<Sample, "faces"> {
     pitch: (p(NOSE).y - midY) / eyeSpan,
     gazeX,
     gazeY,
+    mouthOpen: Math.abs(p(LIP_BOTTOM).y - p(LIP_TOP).y) / eyeSpan,
   };
 }
 
-/**
- * MediaPipe's WebAssembly writes its routine start-up lines ("INFO: Created TensorFlow Lite
- * delegate…", "W0000 …", "I0000 …") to console.error. They aren't errors, but the Next.js
- * development overlay shows every console.error as one. Send just those lines to console.debug.
- */
 function hasWebGL2(): boolean {
   try {
     return !!document.createElement("canvas").getContext("webgl2");
@@ -68,6 +77,11 @@ function hasWebGL2(): boolean {
   }
 }
 
+/**
+ * MediaPipe's WebAssembly writes its routine start-up lines ("INFO: Created TensorFlow Lite
+ * delegate…", "W0000 …", "I0000 …") to console.error. They aren't errors, but the Next.js
+ * development overlay shows every console.error as one. Send just those lines to console.debug.
+ */
 let quieted = false;
 function quietMediapipeLogs() {
   if (quieted) return;
@@ -133,7 +147,7 @@ export class AttentionTracker {
       return null;
     }
     const faces = result.faceLandmarks.length;
-    if (faces === 0) return { faces: 0, yaw: 0, pitch: 0, gazeX: 0.5, gazeY: 0.5 };
+    if (faces === 0) return { faces: 0, yaw: 0, pitch: 0, gazeX: 0.5, gazeY: 0.5, mouthOpen: 0 };
     return { faces, ...measure(result.faceLandmarks[0]) };
   }
 
