@@ -55,6 +55,23 @@ function measure(points: NormalizedLandmark[]): Omit<Sample, "faces"> {
   };
 }
 
+/**
+ * MediaPipe's WebAssembly writes its routine start-up lines ("INFO: Created TensorFlow Lite
+ * delegate…", "W0000 …", "I0000 …") to console.error. They aren't errors, but the Next.js
+ * development overlay shows every console.error as one. Send just those lines to console.debug.
+ */
+let quieted = false;
+function quietMediapipeLogs() {
+  if (quieted) return;
+  quieted = true;
+  const original = console.error.bind(console);
+  const routine = /^(INFO:|[IW]\d{4} |Graph |GL version|OpenGL|Successfully)/;
+  console.error = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && routine.test(args[0])) console.debug(...args);
+    else original(...args);
+  };
+}
+
 export class AttentionTracker {
   private constructor(private landmarker: FaceLandmarkerType) {}
 
@@ -63,11 +80,15 @@ export class AttentionTracker {
     try {
       const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks(BASE);
-      const landmarker = await FaceLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numFaces: 3,
-      });
+      quietMediapipeLogs();
+      const open = (delegate: "GPU" | "CPU") =>
+        FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate },
+          runningMode: "VIDEO",
+          numFaces: 3,
+        });
+      // The GPU is faster, but some machines (often Linux without WebGL) can't use it.
+      const landmarker = await open("GPU").catch(() => open("CPU"));
       return new AttentionTracker(landmarker);
     } catch {
       return null;
