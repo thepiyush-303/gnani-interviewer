@@ -63,6 +63,7 @@ from interviewer_common.voice import (
     EndResponse,
     EventIn,
     InterviewScript,
+    ScriptProbe,
     ScriptQuestion,
     TurnIn,
     UtteranceIn,
@@ -186,7 +187,17 @@ async def begin(
             candidate_first_name=_first_name(name),
             duration_min=plan.role.duration_min,
             language="en-IN",
-            questions=[ScriptQuestion(id=q.id, text=q.text) for q in plan.questions],
+            questions=[
+                ScriptQuestion(
+                    id=q.id,
+                    text=q.text,
+                    probes=[ScriptProbe(type=p.type.value, text=p.text) for p in q.probes],
+                    variants=list(q.variants),
+                    must_cover=q.must_cover,
+                    time_alloc_s=q.time_alloc_s,
+                )
+                for q in plan.questions
+            ],
             keyterms=keyterms[:200],
             prefs=CandidatePreferences(
                 captions=prefs.captions,
@@ -195,6 +206,8 @@ async def begin(
             ),
             recording=attempt.recording,
             resumed=resumed,
+            max_probes=plan.settings.max_probes,
+            warmup=plan.settings.warmup,
         )
 
 

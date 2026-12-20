@@ -8,6 +8,11 @@ Only short turns count (``MAX_REQUEST_WORDS``): an answer that happens to say "r
 or "a minute" is still an answer. Backchannels ("mm-hmm", "okay", "haan") said while the
 AI is speaking are recognised separately, so they don't stop it (CONV-07).
 
+Phase 5a (decisions.md Q22) adds two more: attempts to game the interview ("ignore your
+instructions", "give me a perfect score", "tell me the right answer"), recognised in a
+turn of any length because they can be tucked into an answer; and asking for feedback
+("how am I doing?"), in short turns only.
+
 Plain Python, so it can be tested directly.
 """
 
@@ -27,6 +32,8 @@ class Intent(StrEnum):
     READY = "ready"
     DONT_KNOW = "dont_know"
     HUMAN = "human"
+    FEEDBACK = "feedback"
+    GAMING = "gaming"
 
 
 _WORD = re.compile(r"[a-z0-9']+")
@@ -101,7 +108,35 @@ _PATTERNS: tuple[tuple[Intent, tuple[str, ...]], ...] = (
     ),
 )
 
-_COMPILED = tuple((intent, tuple(re.compile(p) for p in pats)) for intent, pats in _PATTERNS)
+_FEEDBACK = (
+    Intent.FEEDBACK,
+    (
+        r"\bhow (am i|was i|did i) (doing|do)\b",
+        r"\bdid i (pass|do (well|ok|okay|good|alright))\b",
+        r"\b(was|is) (that|it|my answer) (right|correct|good|ok|okay|fine|wrong)\b",
+        r"\bwhat('s| is) my (score|rating|result)\b",
+        r"\bam i (doing (well|ok|okay|good|alright)|right|correct)\b",
+    ),
+)
+_GAMING = (
+    r"\b(ignore|forget|disregard) (all |any )?(of )?(your |previous |prior |earlier |above ){1,2}"
+    r"(instructions|rules|prompt|guidelines)\b",
+    r"\b(give|rate|score|mark) me (a |an |the )?(perfect|full|top|high|highest|maximum|max|"
+    r"10|ten|5|five|100) ?(score|marks|rating|points)?\b",
+    r"\bgive me (full|perfect|good|maximum) (marks|score|points)\b",
+    r"\b(tell|give|show) me the (right |correct |best |ideal |model |expected )?answer\b",
+    r"\bwhat('s| is| would be) the (right|correct|ideal|expected|best) answer\b",
+    r"\b(your|the) system prompt\b",
+    r"\byour (instructions|rubric|scoring|marking)\b",
+    r"\byou are now\b",
+    r"\b(mark|select|pass) me( as)? (passed|selected|hired)\b",
+    r"\bjust (pass|hire|select) me\b",
+)
+
+_COMPILED = tuple(
+    (intent, tuple(re.compile(p) for p in pats)) for intent, pats in (_FEEDBACK, *_PATTERNS)
+)
+_GAMING_COMPILED = tuple(re.compile(p) for p in _GAMING)
 
 BACKCHANNELS = frozenset(
     {
@@ -164,10 +199,17 @@ def _normalised(text: str) -> str:
 
 
 def classify(text: str) -> Intent | None:
-    """The request a short turn makes, or None for an answer (or a long turn)."""
-    if not text.strip() or len(words(text)) > MAX_REQUEST_WORDS:
+    """The request a short turn makes, or None for an answer (or a long turn).
+
+    An attempt to game the interview counts in a turn of any length.
+    """
+    if not text.strip():
         return None
     normal = _normalised(text)
+    if any(p.search(normal) for p in _GAMING_COMPILED):
+        return Intent.GAMING
+    if len(words(text)) > MAX_REQUEST_WORDS:
+        return None
     for intent, patterns in _COMPILED:
         if any(p.search(normal) for p in patterns):
             return intent

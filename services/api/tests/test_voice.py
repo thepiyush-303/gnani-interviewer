@@ -223,6 +223,11 @@ async def test_worker_runs_an_interview(
     assert script["questions"] and all(q["id"] and q["text"] for q in script["questions"])
     assert script["prefs"] == {"captions": True, "slower_speech": True, "extra_thinking_time": True}
     assert script["recording"] is True and script["resumed"] is False  # consent includes it
+    # The director's inputs (Phase 5a): follow-ups, time budget and the warm-up, from the plan.
+    assert script["max_probes"] == 2 and script["warmup"] is True
+    first = script["questions"][0]
+    assert first["time_alloc_s"] > 0 and isinstance(first["must_cover"], bool)
+    assert first["probes"] and all(p["type"] and p["text"] for p in first["probes"])
     row = session_row(db, sid)
     assert row["status"] == "live" and row["speech"]["mode"] == "fake"
 

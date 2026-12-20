@@ -309,7 +309,18 @@ async def set_up(
     )
     r.raise_for_status()
     interview = r.json()
-    r = await admin.post(f"/v1/interviews/{interview['id']}/publish", json={"revision": 0})
+    # These scenarios check Phase 4's turn-taking with timings fixed in advance, so the warm-up
+    # and follow-up questions (Phase 5a) are off; the director has its own unit tests.
+    plan = interview["draft_plan"]
+    plan["settings"] |= {"warmup": False, "max_probes": 0}
+    r = await admin.put(
+        f"/v1/interviews/{interview['id']}/draft",
+        json={"revision": interview["draft_revision"], "plan": plan},
+    )
+    r.raise_for_status()
+    r = await admin.post(
+        f"/v1/interviews/{interview['id']}/publish", json={"revision": r.json()["revision"]}
+    )
     r.raise_for_status()
     email = f"synthetic+{secrets.token_hex(4)}@example.com"
     r = await admin.post(

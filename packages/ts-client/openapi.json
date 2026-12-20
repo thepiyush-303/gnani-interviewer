@@ -8655,6 +8655,7 @@
             "enum": [
               "intro",
               "question",
+              "probe",
               "repeat",
               "prompt",
               "closing",

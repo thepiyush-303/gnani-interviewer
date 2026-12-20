@@ -2,7 +2,7 @@
 
 Where the build stands, phase by phase. Decisions live in [decisions.md](decisions.md); the phase plan is in [idea.md §7](idea.md). This file is updated as work is done (decisions.md D46).
 
-_Last updated: 2026-12-20 (Phase 4 built and tested with real Gnani speech; not committed yet)._
+_Last updated: 2026-12-20 (Phase 5a built and tested with unit tests; not committed yet)._
 
 | Phase | What | Status | Branch |
 | --- | --- | --- | --- |
@@ -12,7 +12,49 @@ _Last updated: 2026-12-20 (Phase 4 built and tested with real Gnani speech; not 
 | 2 | Candidate entry: links, landing, consent, pre-flight | Done, merged | `phase-2-candidate-entry` (PR #3) |
 | 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged) | `phase-3a-voice-interview` |
 | 3b | Recording, recruiter's transcript view, deletion, hardening | Done, pushed (not merged) | `phase-3b-recording-transcripts` |
-| 4 | Natural conversation: turn-taking, interruptions, silences, requests, wording | Built, not committed | `phase-4-natural-conversation` |
+| 4 | Natural conversation: turn-taking, interruptions, silences, requests, wording | Done, pushed (not merged) | `phase-4-natural-conversation` |
+| 5a | Interview director (rules first): follow-ups, time budget, warm-up, guardrails | Built, not committed | `phase-5-interview-director` |
+
+---
+
+## Phase 5a: Interview director (rules first)
+
+**Goal (idea.md Phase 5, the parts that work without a language model):** after each answer the AI decides whether to follow up, keeps to the planned length, opens with a warm-up, and handles attempts to game it.
+**Decisions:** Q22, D65–D70 (the "how" choices are "please confirm" notes there).
+
+### Voice worker
+- [x] Rules decider behind one interface (`decide.py`): checks what an answer is missing (example, ownership, outcome, reasons, trade-offs) and picks the plan's first matching follow-up; Claude can take the same slot later
+- [x] Follow-ups: at most the plan's limit per question (default 2), never the same one twice, a short neutral lead-in ("Okay." / "Got it.")
+- [x] Time budget: follow-ups stop when a question has used its time allowance or the must-cover questions would no longer fit; optional questions that wouldn't fit are skipped (`question_skipped`)
+- [x] Warm-up (when the plan's setting is on): one unscored opener, then the first question; silence in the warm-up moves on to the first question
+- [x] "I don't know" uses the question's prepared scaffold follow-up when there is one; "can you clarify?" uses an alternative wording when the plan has one
+- [x] Guardrails: "ignore your instructions", "give me full marks", "tell me the right answer" get a neutral redirect and an integrity note; "how am I doing?" gets "I'm not able to share that…"
+- [x] A cut-in undoes a follow-up the same way it undoes a question
+- [x] Tests: 33 new (answer checks, follow-up flow, time budget, warm-up, guardrails, clarify wording, cut-in undo, worker reports)
+
+### API and website
+- [x] The worker's script now carries each question's follow-ups, alternative wordings, time allowance and must-cover flag, plus the plan's follow-up limit and warm-up setting
+- [x] Migration 0008: transcript line kind `probe` (a follow-up); new events `probe_asked`, `question_skipped`, `integrity_flag`
+- [x] Interview screen: "Warm-up" stage label
+- [x] Review page: "follow-up" tag on follow-up lines, counts for follow-ups and skipped questions in "Interview health", and an integrity note under the transcript. The API shows integrity notes only to people who may see the transcript.
+- [x] Regenerated TypeScript client (`make gen`)
+
+### Synthetic candidate
+- [x] Its test interview now turns the warm-up and follow-ups off, so the Phase 4 scenarios keep their fixed timings. The director is checked by unit tests. Not re-run after this change.
+
+### Checks
+- [x] `make check`: ruff, mypy, ESLint, TypeScript, 492 Python tests, generated files up to date
+- [x] Web production build
+- [x] Your local database migrated to 0008
+- [ ] A real-speech run of the warm-up and follow-ups (not done)
+- [ ] The new review-page parts seen in a browser (not done: checked by type checks only)
+- [ ] Tried by you with a real microphone
+- [ ] Committed and pushed
+
+### Not done yet, and honest limits
+- No language model: follow-ups are chosen by word rules, which will sometimes follow up on a complete answer or miss a thin one. The Phase 5 exit goals that need a model (follow-up quality against human labels) can't be measured until Claude is available (D65).
+- Follow-ups are the plan's prepared ones; the AI can't yet word a new follow-up from what the candidate said.
+- Phase 5b is next: the candidate's questions at the end (from a recruiter FAQ), live notes and coverage map, and the automatic interviewer-QA check.
 
 ---
 

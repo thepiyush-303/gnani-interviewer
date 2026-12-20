@@ -63,6 +63,8 @@ Speaker = Literal["agent", "candidate"]
 LineKind = UtteranceKind
 
 HIDDEN_EVENTS = {"heartbeat"}
+# Notes about the candidate, not the technology: shown only to people who may see the transcript.
+CONTENT_EVENTS = {"integrity_flag"}
 PROBLEM_EVENTS = {"speech_error", "recording_error"}
 
 
@@ -260,7 +262,8 @@ async def get_session(
                 metadata={"lines": len(transcript)},
             )
 
-        shown = [e for e in events if e.type not in HIDDEN_EVENTS]
+        hidden = HIDDEN_EVENTS if can_content else HIDDEN_EVENTS | CONTENT_EVENTS
+        shown = [e for e in events if e.type not in hidden]
         return SessionDetail(
             id=attempt.id,
             interview_id=interview.id,

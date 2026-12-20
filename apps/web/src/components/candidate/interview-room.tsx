@@ -45,7 +45,7 @@ const MUTED_SPEECH_LEVEL = 0.02;
 const CAPTION_TOPIC = "lk.transcription";
 
 type AgentState = "connecting" | "initializing" | "idle" | "listening" | "thinking" | "speaking";
-type Stage = "intro" | "questions" | "closing" | "ended";
+type Stage = "intro" | "warmup" | "questions" | "closing" | "ended";
 type Progress = {
   stage: Stage;
   question: number;
@@ -141,6 +141,7 @@ function clock(ms: number): string {
 
 function stageLabel(progress: Progress | null): string {
   if (!progress || progress.stage === "intro") return "Introduction";
+  if (progress.stage === "warmup") return "Warm-up";
   if (progress.stage === "questions") return `Question ${progress.question} of ${progress.questions}`;
   return "Wrapping up";
 }

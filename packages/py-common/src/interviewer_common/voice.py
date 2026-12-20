@@ -15,11 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field
 SpeechMode = Literal["gnani", "fake"]
 Speaker = Literal["agent", "candidate"]
 UtteranceKind = Literal[
-    "intro", "question", "repeat", "prompt", "closing", "reply", "answer", "request"
+    "intro", "question", "probe", "repeat", "prompt", "closing", "reply", "answer", "request"
 ]
-"""Agent: intro, question, repeat, prompt (a nudge, hold or mic line, an "I'm an AI"
-answer), closing. Candidate: reply (to the readiness question), answer, request ("can
-you repeat that?", "give me a minute"; Phase 4)."""
+"""Agent: intro, question, probe (a follow-up to the answer; Phase 5a), repeat, prompt (a
+nudge, hold or mic line, an "I'm an AI" answer), closing. Candidate: reply (to the
+readiness question), answer, request ("can you repeat that?", "give me a minute";
+Phase 4)."""
 FinalStatus = Literal["completed", "ended_by_candidate", "interrupted", "failed"]
 EventType = Literal[
     "agent_joined",
@@ -46,6 +47,10 @@ EventType = Literal[
     "mic_problem",
     "request",
     "long_answer",
+    # Phase 5a: the interview director (decisions.md Q22)
+    "probe_asked",
+    "question_skipped",
+    "integrity_flag",
     "heartbeat",
 ]
 """``heartbeat`` is not stored; it only tells the API the worker is still there."""
@@ -98,9 +103,21 @@ class BeginRequest(_Wire):
     speech: SpeechSetup
 
 
+class ScriptProbe(_Wire):
+    """A prepared follow-up (plan ``Probe``): what it asks for, and its wording."""
+
+    type: str
+    text: str
+
+
 class ScriptQuestion(_Wire):
     id: str
     text: str
+    # Phase 5a (decisions.md Q22): what the director needs to follow up and keep time.
+    probes: list[ScriptProbe] = Field(default_factory=list, max_length=6)
+    variants: list[str] = Field(default_factory=list, max_length=5)
+    must_cover: bool = True
+    time_alloc_s: int = 180
 
 
 class CandidatePreferences(_Wire):
@@ -125,6 +142,10 @@ class InterviewScript(_Wire):
     prefs: CandidatePreferences = Field(default_factory=CandidatePreferences)
     recording: bool = False
     """True once recording exists (Phase 3b); the disclosure mentions it only then."""
+    max_probes: int = Field(default=2, ge=0, le=3)
+    """Follow-ups allowed per question (plan setting; Phase 5a)."""
+    warmup: bool = False
+    """Open with a short, unscored warm-up question (plan setting; Phase 5a)."""
     resumed: bool = False
     """The session was already live: a new worker is taking over."""
 

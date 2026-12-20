@@ -317,6 +317,8 @@ class InterviewRun:
         self._maybe_cut_in = None  # the AI has moved on to something else
         if line.kind == "question":
             self.event("question_asked", question_id=line.question_id, by="say")
+        elif line.kind == "probe":
+            self.event("probe_asked", question_id=line.question_id, by="say")
         self._spawn(self.publish_state())
 
     # ------------------------------------------------------------ script events
@@ -337,9 +339,10 @@ class InterviewRun:
         before = (self.director.stage, self.director.index)
         cut_short, self._cut_short = self._cut_short, False
         turn, line = self.director.on_candidate_turn(text, self.clock_s(), cut_short=cut_short)
+        self._report_director()
         self._turn_text = ""
         if (self.director.stage, self.director.index) != before or (
-            line is not None and line.kind == "repeat"
+            line is not None and line.kind in ("repeat", "probe")
         ):
             # A new question (or the same one again): a new answer. Kept in case a cut-in
             # undoes the move and the candidate carries on with the previous answer.
@@ -352,6 +355,9 @@ class InterviewRun:
             self.event("request", intent=turn.intent.value, question_id=turn.question_id)
         if turn.intent is Intent.DONT_KNOW:
             self.event("request", intent="dont_know", question_id=turn.question_id)
+        if turn.intent is Intent.GAMING:
+            # D69: a note for the recruiter on the review page; the words are in the transcript.
+            self.event("integrity_flag", reason="gaming", question_id=turn.question_id)
         if cut_short:
             self.event("long_answer", question_id=turn.question_id)
         if not was_on_hold and self.director.on_hold:
@@ -377,7 +383,15 @@ class InterviewRun:
         self._agent_lines.append(line)
         if line.kind == "question":
             self.event("question_asked", question_id=line.question_id)
+        elif line.kind == "probe":
+            self.event("probe_asked", question_id=line.question_id)
         self._spawn(self.publish_state())
+
+    def _report_director(self) -> None:
+        """Events the director noted (questions skipped for time, D67)."""
+        events, self.director.events = self.director.events, []
+        for type_, payload in events:
+            self.event(type_, **payload)
 
     def take_reply(self) -> Line | None:
         line, self._reply = self._reply, None
@@ -517,7 +531,7 @@ class InterviewRun:
         d = self.director
         early = self._answer_speech_s + speaking_now_s < EARLY_ANSWER_S
         request = classify(self._turn_text) is not None if self._turn_text else False
-        answering = d.stage is Stage.QUESTIONS and not d.on_hold and not self.busy
+        answering = d.stage in (Stage.WARMUP, Stage.QUESTIONS) and not d.on_hold and not self.busy
         if answering and early and not request:
             wait = (
                 EARLY_ANSWER_WAIT_EXTRA_TIME_S
@@ -723,6 +737,7 @@ class InterviewRun:
         if level:
             question_id = d.current_question_id
             line = d.silence(level, clock)
+            self._report_director()
             if line is not None:
                 self.event("silence_prompt", level=level, question_id=question_id)
                 if line.kind in ("question", "closing"):

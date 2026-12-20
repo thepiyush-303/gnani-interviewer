@@ -9,6 +9,11 @@ silences, a polite interjection after very long answers, and recovery when it st
 talking before the candidate had finished. Phase 5 replaces this with the interview
 director (idea.md §6.1), which keeps the same inputs and outputs.
 
+Phase 5a (decisions.md Q22) adds the director's judgement, made by rules for now
+(``decide.py``): a short warm-up, follow-ups when an answer lacks something, a time
+budget that drops follow-ups and then optional questions when behind, and neutral
+handling of attempts to game the interview.
+
 This module is plain Python (no audio, no network) so it can be tested directly.
 Times are seconds on the interview clock, which starts when the interviewer starts
 speaking.
@@ -18,9 +23,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
+from interviewer_agent.decide import Decider, FollowUpAsk, RulesDecider, scaffold_probe
 from interviewer_agent.intents import Intent, classify
-from interviewer_common.voice import InterviewScript, UtteranceKind
+from interviewer_common.voice import EventType, InterviewScript, UtteranceKind
 
 ACKNOWLEDGEMENTS = (
     "Thank you.",
@@ -42,6 +49,19 @@ LAST_QUESTION = ("And now, the last question.", "Here's the last question.")
 FIRST_QUESTION = (
     "Alright, let's get started. Here's the first question.",
     "Okay, let's begin. Here's the first question.",
+)
+AFTER_WARMUP = (
+    "Thanks. Now, here's the first question.",
+    "Thank you. Let's start with the first question.",
+)
+WARMUP = "To start, could you tell me briefly about your current role, or what you're working on?"
+WARMUP_LEADS = ("Great.", "Alright.")
+PROBE_LEADS = ("Okay.", "Got it.", "I see.", "Thanks.")
+"""Short and neutral: a follow-up comes straight after the answer (DIR-07)."""
+GAMING = "I can't help with that, but I'd like to hear your answer."
+FEEDBACK = (
+    "I'm not able to share that during the interview; the team reviews everything "
+    "afterwards. Please go on."
 )
 HARD_CAP_FACTOR = 1.1
 """The interview closes at once at the planned length plus 10% (idea.md §6.7)."""
@@ -77,11 +97,13 @@ STATIC_LINES = (
     HOLD_CHECK_IN,
     SCAFFOLD,
     MIC_SILENT,
+    FEEDBACK,
 )
 
 
 class Stage(StrEnum):
     INTRO = "intro"
+    WARMUP = "warmup"
     QUESTIONS = "questions"
     CLOSING = "closing"
     ENDED = "ended"
@@ -118,8 +140,20 @@ class CandidateTurn:
     intent: Intent | None = None
 
 
+@dataclass
+class _Snapshot:
+    """Where the interview was before the AI moved on (a cut-in can undo the move)."""
+
+    stage: Stage
+    index: int
+    end_reason: str | None
+    used: list[int]
+    answer: str
+    started_at: float
+
+
 class InterviewDirector:
-    def __init__(self, script: InterviewScript) -> None:
+    def __init__(self, script: InterviewScript, decider: Decider | None = None) -> None:
         if not script.questions:
             raise ValueError("the interview has no questions")
         self.script = script
@@ -130,8 +164,19 @@ class InterviewDirector:
         self.end_reason: str | None = None
         self.on_hold = False
         self._dont_know: dict[int, int] = {}
-        self._undo: tuple[Stage, int, str | None] | None = None
+        self._undo: _Snapshot | None = None
         """Where the interview was before the last transition (for cut-in recovery)."""
+        # Phase 5a
+        self.decider: Decider = decider or RulesDecider()
+        self._used: list[int] = []
+        """Follow-ups (probe indexes) asked for the current question."""
+        self._answer = ""
+        """Everything the candidate has said for the current question."""
+        self._started_at = 0.0
+        """When the current question was asked (interview clock)."""
+        self._clarified = 0
+        self.events: list[tuple[EventType, dict[str, Any]]] = []
+        """Things to report (skipped questions); the worker takes them after each call."""
 
     # ------------------------------------------------------------ time
 
@@ -201,12 +246,12 @@ class InterviewDirector:
             transition=transition,
         )
 
-    def _next_lead(self, ack: str | None = None) -> str:
+    def _next_lead(self, ack: str | None = None, clock_s: float = 0.0) -> str:
         """An acknowledgement plus a transition, varied so no two in a row match."""
         n = self._acks
         self._acks += 1
         ack = self._pick(ACKNOWLEDGEMENTS, n) if ack is None else ack
-        if self.index == self.total - 1:
+        if self._next_index(clock_s, report=False) is None:
             move = self._pick(LAST_QUESTION, n)
         else:
             move = self._pick(TRANSITIONS, n)
@@ -240,12 +285,59 @@ class InterviewDirector:
         )
 
     def _remember(self) -> None:
-        self._undo = (self.stage, self.index, self.end_reason)
+        self._undo = _Snapshot(
+            self.stage,
+            self.index,
+            self.end_reason,
+            list(self._used),
+            self._answer,
+            self._started_at,
+        )
+
+    # ------------------------------------------------------------ time budget (D67)
+
+    def _must_after(self, i: int) -> int:
+        """Seconds planned for the must-cover questions after question ``i``."""
+        return sum(q.time_alloc_s for q in self.script.questions[i + 1 :] if q.must_cover)
+
+    def _fits(self, i: int, clock_s: float) -> bool:
+        """Question ``i`` fits in the time left, alongside the must-cover ones after it."""
+        q = self.script.questions[i]
+        return q.must_cover or clock_s + q.time_alloc_s + self._must_after(i) <= self.soft_cap_s
+
+    def _next_index(self, clock_s: float, *, report: bool) -> int | None:
+        """The next question to ask: optional ones that don't fit are skipped."""
+        i = self.index + 1
+        while i < self.total and not self._fits(i, clock_s):
+            if report:
+                self.events.append(
+                    ("question_skipped", {"question_id": self.script.questions[i].id})
+                )
+            i += 1
+        return i if i < self.total else None
+
+    def _follow_up_allowed(self, clock_s: float) -> bool:
+        q = self.script.questions[self.index]
+        if len(self._used) >= self.script.max_probes:
+            return False
+        if clock_s - self._started_at >= q.time_alloc_s:
+            return False  # this question has had its share
+        # Behind schedule: the must-cover questions still to come come first.
+        return clock_s + self._must_after(self.index) <= self.soft_cap_s
+
+    def _start_question(self, index: int, clock_s: float) -> None:
+        self.stage = Stage.QUESTIONS
+        self.index = index
+        self._used = []
+        self._answer = ""
+        self._started_at = clock_s
+        self._clarified = 0
 
     def _advance(self, ack: str | None, clock_s: float, reason_if_done: str) -> Line:
         """Move on from the current question: the next one, or the closing."""
         self._remember()
-        if self.index >= self.total - 1:
+        nxt = self._next_index(clock_s, report=True)
+        if nxt is None:
             lead = f"{ack or 'Thank you.'} That was my last question."
             # The goodbye after an answer can be talked over: the candidate may not have
             # finished (a cut-in), and then the AI lets them go on (Q21).
@@ -253,8 +345,13 @@ class InterviewDirector:
         if clock_s >= self.soft_cap_s:
             lead = f"{ack or 'Thank you.'} We've reached the end of our time, so I'll stop here."
             return self._closing(lead, "time_cap", interruptible=True, transition=True)
-        self.index += 1
-        return self._question(self._next_lead(ack))
+        self._start_question(nxt, clock_s)
+        return self._question(self._next_lead(ack, clock_s))
+
+    def _first_question(self, lead: str, clock_s: float) -> Line:
+        nxt = self._next_index(clock_s, report=True)
+        self._start_question(nxt if nxt is not None else 0, clock_s)
+        return self._question(lead)
 
     # ------------------------------------------------------------ the candidate spoke
 
@@ -271,6 +368,10 @@ class InterviewDirector:
         intent = None if cut_short else classify(text)
         qid = self.current_question_id
 
+        if intent is Intent.GAMING:
+            return CandidateTurn("request", qid, intent), self._redirect()
+        if intent is Intent.FEEDBACK:
+            return CandidateTurn("request", qid, intent), self._feedback()
         if intent is Intent.HUMAN:
             return CandidateTurn("request", qid, intent), self._human()
         if intent in (Intent.REPEAT, Intent.CLARIFY):
@@ -284,16 +385,31 @@ class InterviewDirector:
 
         if self.stage is Stage.INTRO:
             self._remember()
-            self.stage = Stage.QUESTIONS
-            self.index = 0
-            lead = self._pick(FIRST_QUESTION, len(self.script.session_id))
-            return CandidateTurn("reply", None, intent), self._question(lead)
+            n = len(self.script.session_id)
+            if self.script.warmup:
+                self.stage = Stage.WARMUP
+                lead = self._pick(WARMUP_LEADS, n)
+                return CandidateTurn("reply", None, intent), self._warmup(lead)
+            return CandidateTurn("reply", None, intent), self._first_question(
+                self._pick(FIRST_QUESTION, n), clock_s
+            )
+        if self.stage is Stage.WARMUP:
+            # Unscored: whatever they said, on to the first question.
+            self._remember()
+            lead = self._pick(AFTER_WARMUP, len(self.script.session_id))
+            return CandidateTurn("answer", None, intent), self._first_question(lead, clock_s)
 
         turn = CandidateTurn("answer", qid, intent)
+        question = self.script.questions[self.index]
         if intent is Intent.DONT_KNOW:
             tries = self._dont_know.get(self.index, 0) + 1
             self._dont_know[self.index] = tries
-            if tries == 1:
+            if tries == 1 and not self._used:
+                nudge = scaffold_probe(question)
+                if nudge is not None:
+                    return turn, Line(
+                        text=f"That's okay. {nudge.text}", kind="probe", question_id=qid
+                    )
                 return turn, Line(text=SCAFFOLD, kind="prompt", question_id=qid)
             return turn, self._advance("No problem.", clock_s, "finished")
         if cut_short:
@@ -303,7 +419,52 @@ class InterviewDirector:
                 self.index += 1
                 return turn, self._question(ack)
             return turn, self._advance("Thank you, that's helpful.", clock_s, "finished")
+        self._answer = f"{self._answer} {text}".strip()
+        pick = self.decider.follow_up(
+            FollowUpAsk(
+                question=question,
+                answer=self._answer,
+                used=tuple(self._used),
+                allowed=self._follow_up_allowed(clock_s),
+            )
+        )
+        if pick is not None and 0 <= pick < len(question.probes) and pick not in self._used:
+            self._remember()
+            self._used.append(pick)
+            lead = self._pick(PROBE_LEADS, self._acks)
+            self._acks += 1
+            return turn, Line(
+                text=f"{lead} {question.probes[pick].text}",
+                kind="probe",
+                question_id=qid,
+                lead=lead,
+                transition=True,
+            )
         return turn, self._advance(None, clock_s, "finished")
+
+    def _warmup(self, lead: str) -> Line:
+        return Line(text=f"{lead} {WARMUP}", kind="question", lead=lead, transition=True)
+
+    def _redirect(self) -> Line:
+        """An attempt to game the interview: neutral, then back to the question (D69)."""
+        if self.stage is Stage.QUESTIONS and self.current_question_id is not None:
+            question = self.script.questions[self.index]
+            return Line(
+                text=f"{GAMING} Here's the question again. {question.text}",
+                kind="repeat",
+                question_id=question.id,
+            )
+        if self.stage is Stage.WARMUP:
+            return Line(text=f"{GAMING} {WARMUP}", kind="prompt")
+        return Line(text=f"{GAMING} Shall we begin?", kind="prompt")
+
+    def _feedback(self) -> Line:
+        if self.stage is Stage.INTRO:
+            return Line(
+                text="The team reviews everything after the interview. Shall we begin?",
+                kind="prompt",
+            )
+        return Line(text=FEEDBACK, kind="prompt", question_id=self.current_question_id)
 
     def _human(self) -> Line:
         company = self.script.company
@@ -330,8 +491,19 @@ class InterviewDirector:
                 ),
                 kind="repeat",
             )
+        if self.stage is Stage.WARMUP:
+            return Line(text=f"Of course. {WARMUP}", kind="repeat")
         if self.stage is Stage.QUESTIONS and self.current_question_id is not None:
             question = self.script.questions[self.index]
+            if intent is Intent.CLARIFY and question.variants:
+                # Another wording from the plan, a different one each time (D65 notes).
+                variant = question.variants[self._clarified % len(question.variants)]
+                self._clarified += 1
+                return Line(
+                    text=f"Let me put it another way. {variant}",
+                    kind="repeat",
+                    question_id=question.id,
+                )
             lead = "Sure, let me say it again." if intent is Intent.CLARIFY else "Of course."
             return Line(text=f"{lead} {question.text}", kind="repeat", question_id=question.id)
         return None
@@ -358,6 +530,8 @@ class InterviewDirector:
         self.on_hold = False
         if self.stage is Stage.INTRO:
             return Line(text="Okay. Shall we begin?", kind="prompt")
+        if self.stage is Stage.WARMUP:
+            return Line(text=f"Okay. {WARMUP}", kind="repeat")
         question = self.script.questions[self.index]
         return Line(
             text=f"Okay. Here's the question again. {question.text}",
@@ -391,6 +565,9 @@ class InterviewDirector:
         if level == 2:
             return Line(text=OFFER_REPEAT, kind="prompt", question_id=qid)
         if level == SILENCE_LEVELS:
+            if self.stage is Stage.WARMUP:
+                self._remember()
+                return self._first_question("That's okay. Let's go to the first question.", clock_s)
             return self._advance("That's okay, let's leave that one.", clock_s, "finished")
         return None
 
@@ -404,7 +581,9 @@ class InterviewDirector:
         """
         if self._undo is None or self.stage is Stage.ENDED:
             return False
-        self.stage, self.index, self.end_reason = self._undo
+        u = self._undo
+        self.stage, self.index, self.end_reason = u.stage, u.index, u.end_reason
+        self._used, self._answer, self._started_at = u.used, u.answer, u.started_at
         self._undo = None
         self._acks = max(0, self._acks - 1)
         return True

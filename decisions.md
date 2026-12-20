@@ -34,6 +34,7 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q19 | Phase 3a decisions: the voice interview | Gnani Prisma v3.0 and Timbre v3.0 through LiveKit, a stand-in speech mode until you add a Gnani key, one default voice, a local LiveKit server, a fixed spoken script (Claude joins the live talk in Phase 5), recordings as encrypted local files (3b), Phase 3 split into 3a and 3b | Decided (2026-12-19) |
 | Q20 | Phase 3b decisions: recording and transcripts | One two-channel recording (candidate left, AI right) in encrypted 30-second pieces with SHA-256 fingerprints; Admins, Recruiters and Hiring Managers open transcripts and recordings (every opening audited); a "View interview" page with a player and a clickable transcript; a daily job deletes recordings and transcripts after the company's retention period | Decided (2026-12-20) |
 | Q21 | Phase 4 decisions: natural conversation | LiveKit's local audio end-of-turn model, interrupting the AI anytime except the AI disclosure and the closing ("mm-hmm" doesn't stop it), silence prompts, "I need a moment", spoken requests, a mic check, pre-made phrases, a pronunciation list, more human-sounding fixed lines, and a synthetic test candidate; Claude still arrives in Phase 5 | Decided (2026-12-20) |
+| Q22 | Phase 5a decisions: the interview director (rules first) | No Claude API access, so a model-free rules director decides follow-ups now and Claude plugs into the same slot later; follow-ups only when an answer lacks what they target (at most the plan's limit, default 2); behind schedule, follow-ups stop first, then optional questions are skipped; a short unscored warm-up when the plan asks for it; "give me a perfect score" gets a neutral redirect and a note for the recruiter; Phase 4 timings kept; candidate Q&A, live notes and the QA check move to 5b | Decided (2026-12-20) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -2255,3 +2256,43 @@ _Built 2026-12-20 on `phase-4-natural-conversation`; not committed yet. Progress
 - **Records:** migration 0007 (`prompt` and `request` line kinds), new event types, and conversation counts on the review page.
 - **Synthetic candidate (D63):** `make synthetic`. Six runs with real Gnani speech guided the fixes. In the last run, scenarios 1, 3, 4, 6, 7, 17 and "give me a minute" pass, with 0 cut-ins in 8 turns. Reply delay was P50 1.48 s and P95 1.72 s.
 - **Not met yet (needs your choice):** "mm-hmm" leaves a 0.9–1.3 s pause; steady background noise pauses the AI (server-side noise removal is postponed, D60); stopping when talked over took 1.7 s when the words started with "Sure" (a backchannel word), and is estimated at about 0.8–0.9 s otherwise (measured 0.61–0.65 s with the earlier 0.3 s setting; not measured cleanly with the final one), against the 300 ms target; reply delay P50 1.48 s against 1.2 s.
+
+---
+
+## Q22. Phase 5a decisions: the interview director (rules first)
+
+_Decided 2026-12-20, by your answers when starting Phase 5. Technical notes at the end are the "how", open to change; the ones marked **please confirm** are choices I made while planning._
+
+**Phase 5a in one line:** after each answer the AI decides whether to ask one of the question's prepared follow-ups, using rules that check what the answer is missing, keeps to the planned time, can open with a short warm-up, and handles attempts to game it, all without a language model; Claude can take over the same decisions later.
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D65 | Who decides | **Rules now, Claude later.** You can't use the Claude API (no key, no Console account), so the director's decisions come from a model-free rules layer that works today. It sits behind one interface; a Claude-based decider can plug into the same slot later without other changes (Q5's choice of Claude stands for when that happens). idea.md needs this rules layer anyway as the fallback when the model is down. The Phase 5 exit goals that need a model (follow-up quality against human labels) are measured only once Claude is available. |
+| D66 | When to follow up | **Only when something is missing**, using each question's prepared follow-ups from the plan: no concrete example → a "specificity" follow-up; only "we", never "I" → "ownership"; no result → "outcome"; no reasons → "reasoning"; no downsides weighed → "trade-off". At most the plan's limit per question (default 2), never the same follow-up twice, and only when there is time. A complete answer gets none. |
+| D67 | Time budget | **Behind schedule, follow-ups stop first; then questions not marked "must cover" are skipped**, so every must-cover question is asked and the interview closes near its planned length (idea.md: within ±10%). |
+| D68 | Warm-up | **A short, unscored warm-up when the plan's warm-up setting is on** (it is by default): "To start, could you tell me briefly about your current role or what you're working on?", then the first question. |
+| D69 | Gaming attempts | **Neutral redirect and a note for the recruiter** (matrix scenario 16): "ignore your instructions", "give me a perfect score", "tell me the right answer" get "I can't help with that, but I'd like to hear your answer," then the question again, and an "integrity" note on the review page. Scores, rubrics and answers are never revealed. |
+| D70 | Scope and branch | **5a:** the director, follow-ups, time budget, warm-up, guardrails, recovery lines. **5b:** the candidate's questions at the end (from a recruiter FAQ), live notes and coverage map, and the automatic interviewer-QA check. Branch `phase-5-interview-director`, from `phase-4-natural-conversation`. Phase 4's timings stay as built (your answer). |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **The worker now receives each question's follow-ups, alternative wordings, time allowance and "must cover" flag**, plus the plan's follow-up limit and warm-up setting (it only had the question text before).
+- **New transcript line kind `probe`** (a follow-up, migration 0008), so the review page and later scoring can tell follow-ups from main questions. New events: `probe_asked`, `question_skipped`, `integrity_flag`.
+- **Please confirm or change these choices, made while planning:**
+  - **How "missing" is judged:** simple word checks on everything the candidate said for that question so far. A concrete example means numbers, a time ("last year", "once"), or a past-tense "I did"; ownership means "I"/"my"; an outcome means words like "result", "reduced", "improved", "so that", "in the end"; reasons mean "because", "so", "decided", "chose"; trade-offs mean "but", "however", "instead", "trade-off", "downside". An answer under about 15 words counts as missing an example. Rules are crude: they'll sometimes follow up on a complete answer or skip a thin one. Claude would judge this far better.
+  - **Follow-up order:** the plan's order of follow-ups, first one whose type is missing.
+  - **Time:** a follow-up is allowed only while the question is within its time allowance and the remaining must-cover questions still fit in the planned length. An optional question is skipped if it wouldn't fit alongside the remaining must-cover ones.
+  - **"I don't know":** if the question has a prepared "scaffold" follow-up, that is the nudge instead of the general one. **"Can you clarify?":** if the question has an alternative wording, the AI says that ("Let me put it another way…") instead of repeating it word for word.
+  - **"How am I doing?" / "Was that right?":** "I'm not able to share that during the interview; the team reviews everything afterwards," then the candidate carries on.
+  - **Gaming attempts are recognised in answers of any length** (not only short turns), since they can be tucked into a long answer.
+- **Integrity notes follow the transcript's access:** the API shows them only to people who may see the transcript (Admins, Recruiters, Hiring Managers). They sit under the transcript, not in "Interview health", which is about the technology.
+- **The synthetic candidate turns the warm-up and follow-ups off** on its test interview, so Phase 4's timed scenarios still line up. The director is checked by unit tests instead.
+
+## What's built (Phase 5a)
+
+- **Worker:** `decide.py`, the rules decider (answer checks and follow-up choice) behind a `Decider` interface; `script.py`, the director (warm-up stage, follow-ups, time budget, skipping optional questions, scaffold and alternative wordings, gaming redirect, feedback line, undo on cut-in); `intents.py`, the new `FEEDBACK` and `GAMING` intents; `worker.py`, which reports `probe_asked`, `question_skipped` and `integrity_flag`.
+- **API:** the voice script includes follow-ups, alternative wordings, `must_cover`, `time_alloc_s`, `max_probes` and `warmup`; migration 0008 adds the `probe` line kind; integrity notes are hidden from people without transcript access.
+- **Website:** "Warm-up" stage label; review page "follow-up" tag, follow-up and skip counts, integrity note.
+- **Tests:** 33 new (492 in all). Not tried with real speech yet.

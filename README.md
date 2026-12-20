@@ -129,6 +129,13 @@ How the conversation behaves (Phase 4, decisions.md Q21):
 - **Silence:** "Take your time" at 15 s, an offer to repeat at 30 s, and moving on at 60 s.
 - **Spoken requests:** "can you repeat that?", "give me a minute" / "I'm ready" (also a
   button), "are you a real person?".
+- **Follow-ups and time (Phase 5a, decisions.md Q22):** after each answer, word rules check
+  what it's missing (an example, "I" not only "we", a result, reasons, trade-offs) and the AI
+  asks the plan's matching follow-up, at most the plan's limit per question. Behind
+  schedule, follow-ups stop first, then optional questions are skipped. With the plan's
+  warm-up setting on, it opens with one unscored question about the candidate's current
+  role. Requests to reveal answers, scores or its instructions get a neutral reply and an
+  integrity note on the review page. No language model is used yet.
 - **Mic check:** the browser warns when the microphone sends no sound for 20 s, or when you
   speak while muted.
 - **Pre-made phrases:** the fixed lines (nudges, hold, mic) are made once per voice and saved

@@ -90,6 +90,7 @@ function Review({ detail }: { detail: SessionDetail }) {
             onTime={(ms) => setNow(ms)}
           />
           <Transcript detail={detail} now={now} canSeek={audioReady} onSeek={seek} />
+          <IntegrityNotes health={detail.health} />
         </>
       ) : (
         <p className="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
@@ -332,6 +333,7 @@ function Transcript({
                     {line.kind === "repeat" && <span>repeated</span>}
                     {line.kind === "request" && <span>asked the interviewer</span>}
                     {line.kind === "prompt" && <span>prompt</span>}
+                    {line.kind === "probe" && <span>follow-up</span>}
                     {line.interrupted && <span>interrupted</span>}
                   </div>
                   <p className={cn("text-sm", line.speaker === "agent" && "text-muted-foreground")}>{line.text}</p>
@@ -342,6 +344,30 @@ function Transcript({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Moments the candidate asked the interviewer to break its rules (Phase 5a, D69). The interviewer
+ * gave a neutral reply and carried on; this is a note for a person to read, not a score.
+ */
+function IntegrityNotes({ health }: { health: SessionHealth }) {
+  const flags = health.events.filter((e) => e.type === "integrity_flag");
+  if (flags.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-warning/40 px-4 py-3 text-sm">
+      <p className="font-medium">
+        {flags.length} integrity note{flags.length > 1 ? "s" : ""}
+      </p>
+      <p className="text-muted-foreground">
+        The candidate asked the interviewer for answers, a score or its instructions. It declined and went on.
+        Read the transcript around {flags.length > 1 ? "these moments" : "this moment"} before drawing any
+        conclusion.
+      </p>
+      <p className="font-mono text-xs text-muted-foreground">
+        {flags.map((e) => (e.clock_ms != null ? formatClock(e.clock_ms) : "–")).join(", ")}
+      </p>
+    </div>
   );
 }
 
@@ -356,6 +382,8 @@ const FLOW: { label: string; types: string[] }[] = [
   { label: "Listening sounds ignored", types: ["backchannel"] },
   { label: "Silence prompts", types: ["silence_prompt"] },
   { label: "Asked for a moment", types: ["hold_started"] },
+  { label: "Follow-ups asked", types: ["probe_asked"] },
+  { label: "Questions skipped for time", types: ["question_skipped"] },
 ];
 
 function Health({ health }: { health: SessionHealth }) {
