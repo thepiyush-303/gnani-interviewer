@@ -27,12 +27,18 @@ EventType = Literal[
     "soft_time_cap",
     "hard_time_cap",
     "speech_error",
+    "recording_started",
+    "recording_error",
+    "stt_renewed",
     "heartbeat",
 ]
 """``heartbeat`` is not stored; it only tells the API the worker is still there."""
 
 AGENT_ROOM_PREFIX = "interview-"
 CANDIDATE_IDENTITY_PREFIX = "candidate-"
+RECORDER_IDENTITY_PREFIX = "recorder-"
+RECORDING_PIECE_MS = 30_000
+"""Length of one recording piece (D55)."""
 
 
 def room_name(session_id: str) -> str:
@@ -41,6 +47,11 @@ def room_name(session_id: str) -> str:
 
 def candidate_identity(session_id: str) -> str:
     return f"{CANDIDATE_IDENTITY_PREFIX}{session_id}"
+
+
+def recorder_identity(session_id: str) -> str:
+    """The hidden, listen-only participant that records the room (Phase 3b)."""
+    return f"{RECORDER_IDENTITY_PREFIX}{session_id}"
 
 
 class _Wire(BaseModel):

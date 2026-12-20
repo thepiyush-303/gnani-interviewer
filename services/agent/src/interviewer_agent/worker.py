@@ -50,7 +50,8 @@ from livekit.agents.types import (
 from livekit.plugins import silero
 
 from interviewer_agent import speech
-from interviewer_agent.api_client import ApiClient, SessionEnded
+from interviewer_agent.api_client import ApiClient, RecordingPiece, SessionEnded
+from interviewer_agent.recorder import Recorder
 from interviewer_agent.script import CandidateTurn, InterviewDirector, Line
 from interviewer_agent.settings import AgentSettings
 from interviewer_common.voice import (
@@ -138,6 +139,9 @@ class InterviewRun:
         self._soft_cap_reported = False
         self._finished = False
         self._end_report: asyncio.Task[None] | None = None
+        self.recorder: Recorder | None = None
+        self.stt_renewal: speech.SttRenewal | None = None
+        self._recording_problems: set[str] = set()
         self._candidate_joined = False
         self._tasks: set[asyncio.Task[Any]] = set()
 
@@ -174,6 +178,7 @@ class InterviewRun:
             "interview.clock_started_ms": str(round(self._t0 * 1000)) if self._t0 else "",
             "interview.speech": self.speech_mode,
             "interview.captions": "1" if d.script.prefs.captions else "0",
+            "interview.recording": "1" if d.script.recording else "0",
         }
         try:
             await self.ctx.room.local_participant.set_attributes(attributes)
@@ -339,6 +344,12 @@ class InterviewRun:
                     await self.session.interrupt(force=True)
                     self.say(line)
                     await self.publish_state()
+            if self.stt_renewal is not None:
+                renewed = self.stt_renewal.check(
+                    renew_now_allowed=self.session.agent_state == "speaking"
+                )
+                if renewed:
+                    self.event("stt_renewed", connections=renewed)
             if time.monotonic() - last_beat >= HEARTBEAT_S:
                 last_beat = time.monotonic()
                 self.event("heartbeat")
@@ -348,6 +359,13 @@ class InterviewRun:
     async def _report_end(self, status: FinalStatus, reason: str) -> None:
         self.director.mark_ended()
         await self.publish_state()
+        if self.recorder is not None:
+            # The last pieces go into the report queue, which ``end`` flushes first.
+            try:
+                await self.recorder.stop()
+            except Exception:
+                log.exception("could not finish the recording")
+                self.recording_problem("stop")
         try:
             result = await self.api.end(
                 EndRequest(status=status, reason=reason, clock_ms=self.clock_ms())
@@ -382,6 +400,40 @@ class InterviewRun:
         await report
         await asyncio.sleep(CLOSE_PAUSE_S)
         self.session.shutdown(drain=False)
+
+    # ------------------------------------------------------------ recording
+
+    def clock_zero(self) -> float | None:
+        return self._t0
+
+    def recording_problem(self, where: str) -> None:
+        """Recording trouble never stops the interview (Q20); it is reported once per kind."""
+        if where not in self._recording_problems:
+            self._recording_problems.add(where)
+            self.event("recording_error", where=where)
+
+    def on_piece_lost(self, piece: RecordingPiece) -> None:
+        self.recording_problem("upload")
+
+    async def start_recording(self, settings: AgentSettings) -> None:
+        recorder = Recorder(
+            settings=settings,
+            room_name=self.ctx.room.name,
+            session_id=self.director.script.session_id,
+            candidate=self.candidate,
+            agent=self.ctx.room.local_participant.identity,
+            api=self.api,
+            clock_zero=self.clock_zero,
+            on_error=self.recording_problem,
+            on_started=lambda: self.event("recording_started"),
+        )
+        try:
+            await recorder.start()
+        except Exception:
+            log.exception("could not start the recording")
+            self.recording_problem("start")
+            return
+        self.recorder = recorder
 
     def mark_candidate_joined(self) -> None:
         self._candidate_joined = True
@@ -504,6 +556,7 @@ async def entrypoint(ctx: JobContext) -> None:
         user_away_timeout=None,
     )
     run = InterviewRun(ctx, session, director, api, setup.mode)
+    run.stt_renewal = voice.renewal
     session.on("conversation_item_added", run.on_item)
     session.on("close", run.on_close)
     # Callbacks run in order: report the outcome first, then close the API client.
@@ -511,6 +564,9 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(api.aclose)
 
     await ctx.connect()
+    if script.recording:  # only with the candidate's recording consent (the API decides)
+        api.on_piece_lost = run.on_piece_lost
+        await run.start_recording(settings)
     for method in (RPC_REPEAT, RPC_END):
         ctx.room.local_participant.register_rpc_method(method, run.on_rpc)
     ctx.room.on("participant_disconnected", run.on_participant_left)

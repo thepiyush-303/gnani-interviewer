@@ -1219,21 +1219,25 @@ name = "interviewer-agent"
 version = "0.1.0"
 source = { editable = "services/agent" }
 dependencies = [
+    { name = "av" },
     { name = "httpx" },
     { name = "interviewer-common" },
     { name = "livekit-agents" },
     { name = "livekit-plugins-gnani" },
     { name = "livekit-plugins-silero" },
+    { name = "numpy" },
     { name = "pydantic-settings" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "av", specifier = ">=14" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "interviewer-common", editable = "packages/py-common" },
     { name = "livekit-agents", specifier = ">=1.9.6,<2" },
     { name = "livekit-plugins-gnani", specifier = ">=1.9.6,<2" },
     { name = "livekit-plugins-silero", specifier = ">=1.9.6,<2" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "pydantic-settings", specifier = ">=2.6" },
 ]
 
@@ -1245,10 +1249,12 @@ dependencies = [
     { name = "alembic" },
     { name = "anthropic" },
     { name = "asyncpg" },
+    { name = "av" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "interviewer-common" },
     { name = "livekit-api" },
+    { name = "numpy" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -1260,10 +1266,12 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
     { name = "anthropic", specifier = ">=1" },
     { name = "asyncpg", specifier = ">=0.30" },
+    { name = "av", specifier = ">=14" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "interviewer-common", editable = "packages/py-common" },
     { name = "livekit-api", specifier = ">=1" },
+    { name = "numpy", specifier = ">=1.26" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.30" },

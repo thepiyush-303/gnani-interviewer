@@ -1079,6 +1079,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/interviews/{interview_id}/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_v1_interviews__interview_id__sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recording
+         * @description The whole recording as one WebM/Opus file (two channels: candidate left, AI right).
+         */
+        get: operations["get_recording_v1_interviews__interview_id__sessions__session_id__recording_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/demo-login": {
         parameters: {
             query?: never;
@@ -1381,6 +1418,48 @@ export interface components {
             usage_24h: components["schemas"]["UsageOut"];
             usage_30d: components["schemas"]["UsageOut"];
         };
+        /** AttemptOut */
+        AttemptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "live" | "completed" | "ended_by_candidate" | "interrupted" | "failed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AttemptSummary
+         * @description One interview attempt, for the "View interview" link (Phase 3b, D57).
+         */
+        AttemptSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "live" | "completed" | "ended_by_candidate" | "interrupted" | "failed";
+            /** Ended At */
+            ended_at: string | null;
+            /** Clock Ms */
+            clock_ms: number | null;
+        };
         /** AuditEntry */
         AuditEntry: {
             /** Id */
@@ -1471,6 +1550,11 @@ export interface components {
             started_at: string | null;
             /** Email Sent At */
             email_sent_at: string | null;
+            /**
+             * Attempts
+             * @default []
+             */
+            attempts: components["schemas"]["AttemptSummary"][];
         };
         /**
          * CandidatePrefs
@@ -1692,6 +1776,17 @@ export interface components {
          * @enum {string}
          */
         DoNotConsider: "accent" | "grammar" | "filler_words" | "answer_length" | "tone_of_voice" | "pace" | "nervousness" | "vocabulary";
+        /** EventOut */
+        EventOut: {
+            /** Type */
+            type: string;
+            /** Clock Ms */
+            clock_ms: number | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** FamilyMeta */
         FamilyMeta: {
             family: components["schemas"]["RoleFamily"];
@@ -1731,6 +1826,20 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** HealthOut */
+        HealthOut: {
+            /** Speech */
+            speech: {
+                [key: string]: unknown;
+            };
+            latency: components["schemas"]["LatencySummary"] | null;
+            /** Turns */
+            turns: components["schemas"]["TurnOut"][];
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /** Problems */
+            problems: string[];
         };
         /** InterviewDetail */
         InterviewDetail: {
@@ -1984,6 +2093,21 @@ export interface components {
             identity: string;
             /** Token */
             token: string;
+        };
+        /** LatencySummary */
+        LatencySummary: {
+            /** Turns */
+            turns: number;
+            /** Voice To Voice P50 Ms */
+            voice_to_voice_p50_ms?: number | null;
+            /** Voice To Voice P95 Ms */
+            voice_to_voice_p95_ms?: number | null;
+            /** End Of Turn P50 Ms */
+            end_of_turn_p50_ms?: number | null;
+            /** Transcription P50 Ms */
+            transcription_p50_ms?: number | null;
+            /** Tts First Audio P50 Ms */
+            tts_first_audio_p50_ms?: number | null;
         };
         /**
          * LevelBand
@@ -2300,7 +2424,7 @@ export interface components {
          * Permission
          * @enum {string}
          */
-        Permission: "interviews.read" | "interviews.write" | "team.read" | "team.manage" | "org.manage" | "audit.read" | "candidates.read" | "candidates.manage";
+        Permission: "interviews.read" | "interviews.write" | "team.read" | "team.manage" | "org.manage" | "audit.read" | "candidates.read" | "candidates.manage" | "sessions.content";
         /** PingOut */
         PingOut: {
             /** Ok */
@@ -2450,6 +2574,21 @@ export interface components {
              * @enum {string}
              */
             database: "ok" | "error";
+        };
+        /** RecordingOut */
+        RecordingOut: {
+            /** Recorded */
+            recorded: boolean;
+            /** Pieces */
+            pieces: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Missing Pieces */
+            missing_pieces: number[];
+            /** Deleted At */
+            deleted_at: string | null;
         };
         /** RegisterOut */
         RegisterOut: {
@@ -2717,6 +2856,66 @@ export interface components {
             /** @description Set when the AI assistant wrote it */
             ai?: components["schemas"]["AiOrigin"] | null;
         };
+        /** SessionDetail */
+        SessionDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Interview Id
+             * Format: uuid
+             */
+            interview_id: string;
+            /** Interview Title */
+            interview_title: string;
+            /** Candidate Name */
+            candidate_name: string;
+            /**
+             * Invite Id
+             * Format: uuid
+             */
+            invite_id: string;
+            /** Attempt No */
+            attempt_no: number;
+            /** Attempts */
+            attempts: components["schemas"]["AttemptOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "live" | "completed" | "ended_by_candidate" | "interrupted" | "failed";
+            /** End Reason */
+            end_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Live At */
+            live_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Clock Ms */
+            clock_ms: number | null;
+            /** Planned Min */
+            planned_min: number;
+            /** Questions Total */
+            questions_total: number;
+            /** Questions Asked */
+            questions_asked: number;
+            /** Repeats */
+            repeats: number;
+            /** Can View Content */
+            can_view_content: boolean;
+            /** Transcript */
+            transcript: components["schemas"]["TranscriptLine"][] | null;
+            /** Transcript Deleted At */
+            transcript_deleted_at: string | null;
+            recording: components["schemas"]["RecordingOut"];
+            health: components["schemas"]["HealthOut"];
+        };
         /** SessionOut */
         SessionOut: {
             /**
@@ -2816,6 +3015,48 @@ export interface components {
         TokenRequest: {
             /** Token */
             token: string;
+        };
+        /** TranscriptLine */
+        TranscriptLine: {
+            /** Seq */
+            seq: number;
+            /**
+             * Speaker
+             * @enum {string}
+             */
+            speaker: "agent" | "candidate";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "intro" | "question" | "repeat" | "closing" | "reply" | "answer";
+            /** Question Id */
+            question_id: string | null;
+            /** Question No */
+            question_no: number | null;
+            /** Text */
+            text: string;
+            /** Started Ms */
+            started_ms: number | null;
+            /** Ended Ms */
+            ended_ms: number | null;
+            /** Interrupted */
+            interrupted: boolean;
+        };
+        /** TurnOut */
+        TurnOut: {
+            /** Turn No */
+            turn_no: number;
+            /** End Of Turn Ms */
+            end_of_turn_ms: number | null;
+            /** Transcription Ms */
+            transcription_ms: number | null;
+            /** Reply Ms */
+            reply_ms: number | null;
+            /** Tts First Audio Ms */
+            tts_first_audio_ms: number | null;
+            /** Voice To Voice Ms */
+            voice_to_voice_ms: number | null;
         };
         /** UpdateMeRequest */
         UpdateMeRequest: {
@@ -5537,6 +5778,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_v1_interviews__interview_id__sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recording_v1_interviews__interview_id__sessions__session_id__recording_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/webm": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Validation Error */

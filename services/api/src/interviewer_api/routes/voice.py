@@ -15,13 +15,20 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import Path as Path_
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from interviewer_api.audit import record_audit
-from interviewer_api.candidate_ops import CandidatePrefs, db_now, org_cipher, reveal
+from interviewer_api.candidate_ops import (
+    CandidatePrefs,
+    db_now,
+    latest_consent,
+    org_cipher,
+    reveal,
+)
 from interviewer_api.db import SessionMaker, platform_session, tenant_session
 from interviewer_api.deps import get_sessions, get_settings
 from interviewer_api.interview_ops import api_error
@@ -32,12 +39,21 @@ from interviewer_api.models import (
     InterviewSession,
     InterviewVersion,
     Organization,
+    RecordingSegment,
     SessionEvent,
     SessionTurn,
     SessionUtterance,
 )
+from interviewer_api.recordings import (
+    MAX_PIECE_BYTES,
+    RecordingStore,
+    piece_key,
+    recording_store,
+    seal_piece,
+    sha256_hex,
+)
 from interviewer_api.settings import ApiSettings
-from interviewer_api.voice_ops import agent_token_ok
+from interviewer_api.voice_ops import agent_token_ok, latency_summary
 from interviewer_common.plan.models import InterviewPlan
 from interviewer_common.voice import (
     Ack,
@@ -47,15 +63,15 @@ from interviewer_common.voice import (
     EndResponse,
     EventIn,
     InterviewScript,
-    LatencySummary,
     ScriptQuestion,
     TurnIn,
     UtteranceIn,
-    percentile,
 )
 
 Settings = Annotated[ApiSettings, Depends(get_settings)]
 Sessions = Annotated[SessionMaker, Depends(get_sessions)]
+Store = Annotated[RecordingStore, Depends(recording_store)]
+RECORDING_CONSENT_ITEM = "recording_transcription"
 
 
 def require_agent(
@@ -127,6 +143,17 @@ async def begin(
         name = reveal(cipher, candidate).name if candidate else ""
         plan = InterviewPlan.model_validate(version.plan)
         prefs = CandidatePrefs.model_validate(invite.prefs or {})
+        # Recording starts only with recording consent, checked here (SEC-05, Q20): the
+        # latest consent record, so a withdrawal since "Start interview" counts.
+        consent = await latest_consent(s, invite.id)
+        attempt.recording = bool(
+            consent is not None
+            and consent.kind == "grant"
+            and any(
+                i.get("key") == RECORDING_CONSENT_ITEM and i.get("value") is True
+                for i in consent.items
+            )
+        )
         if not resumed:
             attempt.status = "live"
             attempt.live_at = now
@@ -149,7 +176,7 @@ async def begin(
                 action="interview.session_live",
                 target_type="interview_session",
                 target_id=str(attempt.id),
-                metadata={"speech_mode": body.speech.mode},
+                metadata={"speech_mode": body.speech.mode, "recording": attempt.recording},
             )
         keyterms = [plan.role.title, *(c.name for c in plan.competencies)]
         return InterviewScript(
@@ -166,7 +193,7 @@ async def begin(
                 slower_speech=prefs.slower_speech,
                 extra_thinking_time=prefs.extra_thinking_time,
             ),
-            recording=False,
+            recording=attempt.recording,
             resumed=resumed,
         )
 
@@ -232,32 +259,6 @@ async def add_event(session_id: uuid.UUID, body: EventIn, sessions: Sessions) ->
         return Ack()
 
 
-async def _latency(s: AsyncSession, attempt: InterviewSession) -> LatencySummary:
-    rows = (
-        await s.execute(
-            select(
-                SessionTurn.voice_to_voice_ms,
-                SessionTurn.end_of_turn_ms,
-                SessionTurn.transcription_ms,
-                SessionTurn.tts_first_audio_ms,
-            ).where(SessionTurn.session_id == attempt.id)
-        )
-    ).all()
-
-    def column(i: int) -> list[int]:
-        return [value for r in rows if (value := r[i]) is not None]
-
-    v2v = column(0)
-    return LatencySummary(
-        turns=len(rows),
-        voice_to_voice_p50_ms=percentile(v2v, 50),
-        voice_to_voice_p95_ms=percentile(v2v, 95),
-        end_of_turn_p50_ms=percentile(column(1), 50),
-        transcription_p50_ms=percentile(column(2), 50),
-        tts_first_audio_p50_ms=percentile(column(3), 50),
-    )
-
-
 @router.post("/end", response_model=EndResponse)
 async def end(session_id: uuid.UUID, body: EndRequest, sessions: Sessions) -> EndResponse:
     """How the attempt ended. Asking again after it ended returns the first answer."""
@@ -266,11 +267,16 @@ async def end(session_id: uuid.UUID, body: EndRequest, sessions: Sessions) -> En
             return EndResponse.model_validate(
                 {"status": attempt.status, "latency": attempt.latency or {"turns": 0}}
             )
-        latency = await _latency(s, attempt)
+        latency = await latency_summary(s, attempt.id)
         utterances = await s.scalar(
             select(func.count())
             .select_from(SessionUtterance)
             .where(SessionUtterance.session_id == attempt.id)
+        )
+        pieces = await s.scalar(
+            select(func.count())
+            .select_from(RecordingSegment)
+            .where(RecordingSegment.session_id == attempt.id)
         )
         attempt.status = body.status
         attempt.end_reason = body.reason
@@ -290,7 +296,67 @@ async def end(session_id: uuid.UUID, body: EndRequest, sessions: Sessions) -> En
                 "reason": body.reason,
                 "minutes": round(body.clock_ms / 60_000, 1),
                 "utterances": int(utterances or 0),
+                "recording_pieces": int(pieces or 0),
                 "voice_to_voice_p50_ms": latency.voice_to_voice_p50_ms,
             },
         )
         return EndResponse(status=body.status, latency=latency)
+
+
+@router.put("/recording/{segment_no}", response_model=Ack)
+async def put_recording_piece(
+    session_id: uuid.UUID,
+    segment_no: Annotated[int, Path_(ge=0, le=100_000)],
+    start_ms: Annotated[int, Query(ge=0)],
+    duration_ms: Annotated[int, Query(gt=0, le=120_000)],
+    sha256: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    request: Request,
+    sessions: Sessions,
+    store: Store,
+) -> Ack:
+    """One 30-second piece of the recording (D55), as Ogg/Opus bytes.
+
+    Checked against its SHA-256, encrypted with the company's key, then stored. Refused
+    unless the attempt records (recording consent, checked at begin). Sending the same
+    piece again changes nothing. Pieces may still arrive just after the end is reported.
+    """
+    declared = request.headers.get("content-length")
+    if declared is not None and int(declared) > MAX_PIECE_BYTES:
+        raise api_error(413, "piece_too_large", "Recording piece is too large.")
+    audio = await request.body()
+    if not audio or len(audio) > MAX_PIECE_BYTES:
+        raise api_error(413, "piece_too_large", "Recording piece is empty or too large.")
+    if sha256_hex(audio) != sha256:
+        raise api_error(422, "piece_corrupt", "Recording piece doesn't match its fingerprint.")
+    settings: ApiSettings = request.app.state.settings
+    async with _attempt(sessions, session_id) as (s, attempt):
+        if not attempt.recording or attempt.recording_deleted_at is not None:
+            raise api_error(409, "recording_not_allowed", "This attempt is not recorded.")
+        existing = await s.scalar(
+            select(RecordingSegment).where(
+                RecordingSegment.session_id == attempt.id,
+                RecordingSegment.segment_no == segment_no,
+            )
+        )
+        if existing is not None:
+            if existing.sha256 != sha256:
+                raise api_error(409, "piece_conflict", "A different piece has this number.")
+            return Ack()
+        cipher = await org_cipher(s, settings, attempt.org_id)
+        key = piece_key(attempt.org_id, attempt.id, segment_no)
+        await store.put(key, seal_piece(cipher, attempt.id, segment_no, audio))
+        s.add(
+            RecordingSegment(
+                org_id=attempt.org_id,
+                session_id=attempt.id,
+                segment_no=segment_no,
+                start_ms=start_ms,
+                duration_ms=duration_ms,
+                sha256=sha256,
+                size_bytes=len(audio),
+                storage_key=key,
+            )
+        )
+        if attempt.status in OPEN_SESSION_STATUSES:
+            await _seen(s, attempt)
+        return Ack()

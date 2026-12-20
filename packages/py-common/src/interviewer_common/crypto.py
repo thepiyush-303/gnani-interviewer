@@ -105,21 +105,25 @@ class FieldCipher:
         self._aead = AESGCM(dek)
 
     def encrypt(self, plaintext: str, *, field: str) -> bytes:
-        nonce = os.urandom(NONCE_BYTES)
-        ciphertext = self._aead.encrypt(nonce, plaintext.encode(), field_aad(self.org_id, field))
-        return _FORMAT_V1 + nonce + ciphertext
+        return self.encrypt_bytes(plaintext.encode(), field=field)
 
     def decrypt(self, blob: bytes, *, field: str) -> str:
+        return self.decrypt_bytes(blob, field=field).decode()
+
+    def encrypt_bytes(self, plaintext: bytes, *, field: str) -> bytes:
+        """Binary data such as a recording piece; same format as text fields."""
+        nonce = os.urandom(NONCE_BYTES)
+        ciphertext = self._aead.encrypt(nonce, plaintext, field_aad(self.org_id, field))
+        return _FORMAT_V1 + nonce + ciphertext
+
+    def decrypt_bytes(self, blob: bytes, *, field: str) -> bytes:
         if not blob.startswith(_FORMAT_V1):
             raise CryptoError("unknown ciphertext format")
         nonce = blob[1 : 1 + NONCE_BYTES]
         try:
-            plain = self._aead.decrypt(
-                nonce, blob[1 + NONCE_BYTES :], field_aad(self.org_id, field)
-            )
+            return self._aead.decrypt(nonce, blob[1 + NONCE_BYTES :], field_aad(self.org_id, field))
         except InvalidTag as exc:
             raise CryptoError("cannot decrypt: wrong org, wrong field or tampered data") from exc
-        return plain.decode()
 
 
 class KeyStore(Protocol):

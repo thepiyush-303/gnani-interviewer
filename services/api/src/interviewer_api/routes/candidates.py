@@ -37,7 +37,14 @@ from interviewer_api.candidate_ops import (
 from interviewer_api.deps import Auth, OrgTx, get_settings, org_transaction
 from interviewer_api.interview_ops import api_error, load_interview
 from interviewer_api.mailer import candidate_invite_email, send_email
-from interviewer_api.models import Candidate, CandidateInvite, CandidateRequest, Interview, User
+from interviewer_api.models import (
+    Candidate,
+    CandidateInvite,
+    CandidateRequest,
+    Interview,
+    InterviewSession,
+    User,
+)
 from interviewer_api.permissions import Permission
 from interviewer_api.routes.auth import EMAIL_PATTERN
 from interviewer_api.routes.interviews import ERRORS
@@ -60,6 +67,21 @@ class PublicLinkOut(BaseModel):
     open: bool
 
 
+AttemptStatus = Literal[
+    "created", "live", "completed", "ended_by_candidate", "interrupted", "failed"
+]
+
+
+class AttemptSummary(BaseModel):
+    """One interview attempt, for the "View interview" link (Phase 3b, D57)."""
+
+    id: uuid.UUID
+    attempt_no: int
+    status: AttemptStatus
+    ended_at: dt.datetime | None
+    clock_ms: int | None
+
+
 class CandidateOut(BaseModel):
     invite_id: uuid.UUID
     candidate_id: uuid.UUID
@@ -74,6 +96,8 @@ class CandidateOut(BaseModel):
     preflight_at: dt.datetime | None
     started_at: dt.datetime | None
     email_sent_at: dt.datetime | None
+    attempts: list[AttemptSummary] = []
+    """Oldest first."""
 
 
 RequestKind = Literal["other_format", "accommodation", "under_18"]
@@ -156,6 +180,21 @@ async def _candidate_rows(
         query = query.where(CandidateInvite.id == invite_id)
     rows = (await tx.session.execute(query)).all()
     facts = await invite_facts(tx.session, [i.id for i, _ in rows])
+    attempts: dict[uuid.UUID, list[AttemptSummary]] = {}
+    for a in await tx.session.scalars(
+        select(InterviewSession)
+        .where(InterviewSession.invite_id.in_([i.id for i, _ in rows]))
+        .order_by(InterviewSession.attempt_no)
+    ):
+        attempts.setdefault(a.invite_id, []).append(
+            AttemptSummary(
+                id=a.id,
+                attempt_no=a.attempt_no,
+                status=a.status,
+                ended_at=a.ended_at,
+                clock_ms=a.clock_ms,
+            )
+        )
     now = await tx.session.scalar(select(func.now()))
     assert now is not None
     out = []
@@ -176,6 +215,7 @@ async def _candidate_rows(
                 preflight_at=invite.preflight_at,
                 started_at=invite.started_at,
                 email_sent_at=invite.email_sent_at,
+                attempts=attempts.get(invite.id, []),
             )
         )
     return out

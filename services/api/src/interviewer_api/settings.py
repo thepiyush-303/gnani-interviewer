@@ -79,6 +79,13 @@ class ApiSettings(BaseSettings):
     # connections and the pay-as-you-go plan allows 20.
     voice_max_live: int = 8
 
+    # --- Recording and housekeeping (Phase 3b, decisions.md Q20)
+    # Encrypted recording pieces live here (git-ignored). Cloud storage replaces it later.
+    recordings_dir: Path = REPO_ROOT / "var" / "recordings"
+    # Background clean-up inside the API: stuck live attempts every minute, deletion after
+    # the retention periods every few hours. Tests turn it off and call it directly.
+    housekeeping: bool = True
+
     @model_validator(mode="after")
     def _fake_ai_only_in_development(self) -> ApiSettings:
         if self.ai_mode == "fake" and self.environment == "prod":

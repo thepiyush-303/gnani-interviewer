@@ -222,7 +222,7 @@ async def test_worker_runs_an_interview(
     assert script["company"] == "Voice Co" and script["candidate_first_name"] == "Asha"
     assert script["questions"] and all(q["id"] and q["text"] for q in script["questions"])
     assert script["prefs"] == {"captions": True, "slower_speech": True, "extra_thinking_time": True}
-    assert script["recording"] is False and script["resumed"] is False
+    assert script["recording"] is True and script["resumed"] is False  # consent includes it
     row = session_row(db, sid)
     assert row["status"] == "live" and row["speech"]["mode"] == "fake"
 

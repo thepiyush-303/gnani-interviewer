@@ -36,3 +36,6 @@ next-env.d.ts
 
 # Downloaded tools (make voice-server)
 tools/
+
+# Encrypted interview recordings (Phase 3b)
+var/

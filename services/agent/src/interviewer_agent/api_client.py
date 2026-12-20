@@ -1,14 +1,17 @@
 """The voice worker's calls to the API's internal endpoints (decisions.md Q19).
 
 ``begin`` and ``end`` are awaited. Everything in between (transcript lines, turn
-timings, events) goes through a queue that one background task sends in order, with
-retries, so a slow API never holds up the conversation.
+timings, events, recording pieces) goes through a queue that one background task sends
+in order, with retries, so a slow API never holds up the conversation.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -34,6 +37,23 @@ class SessionEnded(Exception):
     """The API says this attempt is already over."""
 
 
+@dataclass(frozen=True)
+class RecordingPiece:
+    """One 30-second Ogg/Opus piece of the recording (decisions.md D55)."""
+
+    segment_no: int
+    start_ms: int
+    duration_ms: int
+    audio: bytes
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.audio).hexdigest()
+
+
+_Item = tuple[str, BaseModel] | RecordingPiece | None
+
+
 class ApiClient:
     def __init__(
         self,
@@ -49,8 +69,10 @@ class ApiClient:
             timeout=httpx.Timeout(10.0),
             transport=transport,
         )
-        self._queue: asyncio.Queue[tuple[str, BaseModel] | None] = asyncio.Queue()
+        self._queue: asyncio.Queue[_Item] = asyncio.Queue()
         self._sender: asyncio.Task[None] | None = None
+        self.on_piece_lost: Callable[[RecordingPiece], None] | None = None
+        """Called when a recording piece could not be delivered."""
 
     async def _post(self, path: str, body: BaseModel) -> dict[str, Any]:
         response = await self._http.post(path, content=body.model_dump_json())
@@ -82,6 +104,24 @@ class ApiClient:
     def event(self, body: EventIn) -> None:
         self._queue.put_nowait(("/events", body))
 
+    def recording_piece(self, piece: RecordingPiece) -> None:
+        self._queue.put_nowait(piece)
+
+    async def _put_piece(self, piece: RecordingPiece) -> None:
+        response = await self._http.put(
+            f"/recording/{piece.segment_no}",
+            params={
+                "start_ms": piece.start_ms,
+                "duration_ms": piece.duration_ms,
+                "sha256": piece.sha256,
+            },
+            content=piece.audio,
+            headers={"Content-Type": "audio/ogg"},
+        )
+        if response.status_code == 409:
+            raise SessionEnded(f"recording/{piece.segment_no}: {response.text}")
+        response.raise_for_status()
+
     async def flush(self) -> None:
         """Wait until every queued report has been sent (or given up on)."""
         if self._sender is not None:
@@ -93,8 +133,11 @@ class ApiClient:
             try:
                 if item is None:
                     return
-                path, body = item
-                await self._send_with_retries(path, body)
+                if isinstance(item, RecordingPiece):
+                    await self._send_piece(item)
+                else:
+                    path, body = item
+                    await self._send_with_retries(path, body)
             finally:
                 self._queue.task_done()
 
@@ -108,6 +151,19 @@ class ApiClient:
             except (httpx.HTTPError, ValueError) as exc:
                 if attempt == RETRIES - 1:
                     log.error("dropped %s report after %d tries: %s", path, RETRIES, exc)
+                    return
+                await asyncio.sleep(0.5 * 2**attempt)
+
+    async def _send_piece(self, piece: RecordingPiece) -> None:
+        for attempt in range(RETRIES):
+            try:
+                await self._put_piece(piece)
+                return
+            except (SessionEnded, httpx.HTTPError) as exc:
+                if isinstance(exc, SessionEnded) or attempt == RETRIES - 1:
+                    log.error("recording piece %d not stored: %s", piece.segment_no, exc)
+                    if self.on_piece_lost is not None:
+                        self.on_piece_lost(piece)
                     return
                 await asyncio.sleep(0.5 * 2**attempt)
 

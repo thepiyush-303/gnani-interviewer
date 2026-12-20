@@ -126,12 +126,29 @@ itself and asks the questions; pause about 1.5 seconds to finish an answer.
 - The worker never touches the database: it reports to the API's internal endpoints with
   `AGENT_API_TOKEN`.
 
+### Recordings and the review page
+
+- When the candidate agreed to recording, the worker records both voices (candidate on the
+  left channel, AI on the right) and sends 30-second pieces to the API, which encrypts them
+  and saves them in `var/recordings/` (git-ignored; change it with `RECORDINGS_DIR`).
+- In the Candidates tab, **View interview** opens the review page: the facts, the transcript
+  and a **Play recording** button; click a time in the transcript to hear that moment.
+  Viewers see the facts only. Every transcript view and playback is in the audit log.
+- Clean-up runs inside the API: attempts whose worker stopped reporting are marked
+  interrupted after 90 seconds, and recordings and transcripts are deleted after the company's
+  retention periods (180 days by default). `make purge` runs it by hand;
+  `HOUSEKEEPING=false` turns the automatic run off.
+- Recording and joining use PyAV (`av`), which comes with its own audio libraries; nothing
+  extra to install.
+
 ### Production notes
 
 - Run the website behind a load balancer or proxy that appends the visitor's address to
   `X-Forwarded-For`, and set `TRUSTED_PROXY_HOPS` on the website to the number of such proxies
   (usually 1). Otherwise visitors can fake their IP address (decisions.md D16). Also put the
   website server's address in the API's `TRUSTED_PROXY_IPS`.
+- Back up `RECORDINGS_DIR` with the database (or replace the local folder with cloud storage):
+  the database holds the list of pieces, the folder holds the encrypted audio.
 - Set `ENVIRONMENT=prod`: this turns off the demo buttons and outbox and makes the session
   cookie `Secure`.
 - For the AI assistant, give the API an `ANTHROPIC_API_KEY` from your secret store. Don't

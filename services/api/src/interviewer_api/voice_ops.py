@@ -10,13 +10,17 @@ from __future__ import annotations
 import datetime as dt
 import hmac
 import logging
+import uuid
 from typing import Protocol
 
 from fastapi import Request
 from livekit import api as lk
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from interviewer_api.models import SessionTurn
 from interviewer_api.settings import ApiSettings
-from interviewer_common.voice import DispatchMetadata
+from interviewer_common.voice import DispatchMetadata, LatencySummary, percentile
 
 log = logging.getLogger(__name__)
 
@@ -115,3 +119,30 @@ def agent_token_ok(settings: ApiSettings, presented: str | None) -> bool:
     if len(expected) < 32 or not presented:
         return False
     return hmac.compare_digest(expected.encode(), presented.encode())
+
+
+async def latency_summary(s: AsyncSession, session_id: uuid.UUID) -> LatencySummary:
+    """Voice-to-voice and stage timings over an attempt's turns (OBS-01)."""
+    rows = (
+        await s.execute(
+            select(
+                SessionTurn.voice_to_voice_ms,
+                SessionTurn.end_of_turn_ms,
+                SessionTurn.transcription_ms,
+                SessionTurn.tts_first_audio_ms,
+            ).where(SessionTurn.session_id == session_id)
+        )
+    ).all()
+
+    def column(i: int) -> list[int]:
+        return [value for r in rows if (value := r[i]) is not None]
+
+    v2v = column(0)
+    return LatencySummary(
+        turns=len(rows),
+        voice_to_voice_p50_ms=percentile(v2v, 50),
+        voice_to_voice_p95_ms=percentile(v2v, 95),
+        end_of_turn_p50_ms=percentile(column(1), 50),
+        transcription_p50_ms=percentile(column(2), 50),
+        tts_first_audio_p50_ms=percentile(column(3), 50),
+    )

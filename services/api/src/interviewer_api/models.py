@@ -484,6 +484,11 @@ class InterviewSession(Base):
     """Speech setup used: mode (gnani or fake), models, voice, language."""
     latency: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     """Voice-to-voice summary written when the interview ends (P50, P95, turns)."""
+    # --- recording and retention (Phase 3b, decisions.md Q20)
+    recording: Mapped[bool] = mapped_column(server_default=text("false"))
+    """Set at begin, only with recording consent; the API refuses pieces otherwise."""
+    recording_deleted_at: Mapped[dt.datetime | None]
+    transcript_deleted_at: Mapped[dt.datetime | None]
 
 
 class SessionUtterance(Base):
@@ -563,6 +568,28 @@ class SessionEvent(Base):
     created_at: Mapped[dt.datetime] = _created_at()
 
 
+class RecordingSegment(Base):
+    """One 30-second piece of the two-channel recording (idea.md CONV-15, D55). The file is
+    encrypted with the company's key; ``sha256`` fingerprints the audio before encryption."""
+
+    __tablename__ = "recording_segments"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (UniqueConstraint("session_id", "segment_no"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
+    segment_no: Mapped[int] = mapped_column(Integer)
+    start_ms: Mapped[int] = mapped_column(Integer)
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    storage_key: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
 TENANT_TABLES = (
     "organizations",
     "org_keys",
@@ -580,6 +607,7 @@ TENANT_TABLES = (
     "session_utterances",
     "session_turns",
     "session_events",
+    "recording_segments",
 )
 PLATFORM_TABLES = ("users", "login_tokens", "user_sessions", "email_outbox")
 """Not tenant-scoped: no org_id, no row-level security."""
@@ -590,9 +618,11 @@ SECURITY_DEFINER_FUNCTIONS = (
     "app_find_public_interview(text)",
     "app_find_interview_session(uuid)",
     "app_count_live_sessions(timestamp with time zone)",
+    "app_stale_live_sessions(timestamp with time zone)",
+    "app_sessions_due_for_deletion(timestamp with time zone)",
 )
 """Cross-org lookups that row-level security would otherwise hide (migrations 0002, 0004,
-0005)."""
+0005, 0006)."""
 APPEND_ONLY_TABLES = ("audit_logs", "consents")
 IMMUTABLE_TABLES = ("interview_versions", "notice_versions")
 

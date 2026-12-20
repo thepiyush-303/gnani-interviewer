@@ -79,6 +79,11 @@ def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
         (org, attempt[0]),
     )
     conn.execute(
+        "INSERT INTO recording_segments (org_id, session_id, segment_no, start_ms, duration_ms, "
+        "sha256, size_bytes, storage_key) VALUES (%s, %s, 0, 0, 30000, %s, 10, 'k')",
+        (org, attempt[0], "0" * 64),
+    )
+    conn.execute(
         "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'system', 'seeded')",
         (org,),
     )
@@ -109,6 +114,7 @@ TENANT_SELECTS = {
     "session_utterances": "SELECT org_id FROM session_utterances WHERE org_id = ANY(%s)",
     "session_turns": "SELECT org_id FROM session_turns WHERE org_id = ANY(%s)",
     "session_events": "SELECT org_id FROM session_events WHERE org_id = ANY(%s)",
+    "recording_segments": "SELECT org_id FROM recording_segments WHERE org_id = ANY(%s)",
 }
 
 
@@ -343,6 +349,13 @@ def test_lookup_functions_cross_orgs_only_for_the_runtime_role(
             "SELECT org_id FROM app_find_interview_session(%s)", (b_attempt[0],)
         ).fetchone()
         assert found is not None and found[0] == b
+        # The clean-up job's lists cover every company (migration 0006).
+        stale = conn.execute(
+            "SELECT org_id FROM app_stale_live_sessions(now() + interval '1 minute')"
+        ).fetchall()
+        assert {a, b} <= {r[0] for r in stale}
+        due = conn.execute("SELECT org_id FROM app_sessions_due_for_deletion(now())").fetchall()
+        assert not {a, b} & {r[0] for r in due}  # live attempts are never deleted
 
 
 def test_lookup_functions_are_not_public(db: Db) -> None:
@@ -352,7 +365,8 @@ def test_lookup_functions_are_not_public(db: Db) -> None:
             "p.proconfig FROM pg_proc p WHERE p.proname IN "
             "('app_user_memberships', 'app_find_team_invite', 'app_find_candidate_invite', "
             "'app_find_public_interview', 'app_find_interview_session', "
-            "'app_count_live_sessions') ORDER BY p.proname"
+            "'app_count_live_sessions', 'app_stale_live_sessions', "
+            "'app_sessions_due_for_deletion') ORDER BY p.proname"
         ).fetchall()
     assert [(name, definer, public) for name, definer, public, _ in rows] == [
         ("app_count_live_sessions", True, False),
@@ -360,6 +374,8 @@ def test_lookup_functions_are_not_public(db: Db) -> None:
         ("app_find_interview_session", True, False),
         ("app_find_public_interview", True, False),
         ("app_find_team_invite", True, False),
+        ("app_sessions_due_for_deletion", True, False),
+        ("app_stale_live_sessions", True, False),
         ("app_user_memberships", True, False),
     ]
     # A fixed search_path stops a caller from swapping in look-alike tables.

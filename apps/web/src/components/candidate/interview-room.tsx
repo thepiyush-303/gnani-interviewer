@@ -44,6 +44,7 @@ type Progress = {
   durationS: number;
   clockStartedMs: number | null;
   speech: string;
+  recording: boolean;
 };
 type Failure = { title: string; body: string; retry: boolean };
 
@@ -114,6 +115,7 @@ function readProgress(attributes: Readonly<Record<string, string>>): Progress | 
     durationS: Number(attributes["interview.duration_s"] ?? 0),
     clockStartedMs: Number.isFinite(started) && started > 0 ? started : null,
     speech: attributes["interview.speech"] ?? "",
+    recording: attributes["interview.recording"] === "1",
   };
 }
 
@@ -382,6 +384,12 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {progress?.recording && !ended && (
+                <Badge variant="outline" className="gap-1.5" title="You agreed to recording when you gave consent.">
+                  <span aria-hidden className="size-2 rounded-full bg-destructive motion-safe:animate-pulse" />
+                  Recording
+                </Badge>
+              )}
               {progress?.speech === "fake" && <Badge variant="warning">Test mode: stand-in voice</Badge>}
               <Badge variant={reconnecting || !q.good ? "warning" : "outline"} className="gap-1">
                 {reconnecting || quality === ConnectionQuality.Lost ? (

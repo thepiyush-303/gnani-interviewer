@@ -2,7 +2,7 @@
 
 Where the build stands, phase by phase. Decisions live in [decisions.md](decisions.md); the phase plan is in [idea.md §7](idea.md). This file is updated as work is done (decisions.md D46).
 
-_Last updated: 2026-12-20 (Phase 3a committed and pushed; Phase 3b started)._
+_Last updated: 2026-12-20 (Phase 3b built and checked; not committed yet)._
 
 | Phase | What | Status | Branch |
 | --- | --- | --- | --- |
@@ -11,7 +11,43 @@ _Last updated: 2026-12-20 (Phase 3a committed and pushed; Phase 3b started)._
 | 1b | AI assistant, new look, light and dark themes | Done, merged | `phase-1b-ai-assistant` |
 | 2 | Candidate entry: links, landing, consent, pre-flight | Done, merged | `phase-2-candidate-entry` (PR #3) |
 | 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged; real Gnani speech untested) | `phase-3a-voice-interview` |
-| 3b | Recording, recruiter's transcript view, hardening | Not started | |
+| 3b | Recording, recruiter's transcript view, deletion, hardening | Built, not committed (real Gnani speech untested) | `phase-3b-recording-transcripts` |
+
+---
+
+## Phase 3b: Recording and transcripts
+
+**Goal (idea.md Phase 3 exit, the 3b part):** the recording is stored with the transcript; a recruiter can review a finished interview; data is deleted on time; the voice pipeline survives long interviews and crashed workers.
+**Decisions:** Q20, D55–D59.
+
+### Backend
+- [x] Migration 0006: recording pieces table (row-level security), recording flag, recording/transcript deleted times, two clean-up lookups
+- [x] Recording pieces endpoint for the worker: fingerprint (SHA-256) check, encrypted per company, stored in `var/recordings/` behind a storage interface; refused without recording consent or after deletion; same piece twice is fine, a different one is refused
+- [x] Review endpoints: facts, transcript (with question numbers) and one joined recording; Viewers get facts only; every transcript view and playback audited
+- [x] Joining copies the audio instead of re-encoding: an hour joins in about 0.4 s (re-encoding took 21 s); timing stays within 20 ms of the transcript over an hour, lost pieces play as silence
+- [x] Clean-up: stuck "live" attempts marked interrupted after 90 s without the worker (`worker_lost`); deletion after the retention periods (180 days by default); runs inside the API, or by hand with `make purge`
+- [x] Candidates list now includes each candidate's attempts
+- [x] Tests (6 new API tests plus database security tests for the new table and lookups)
+
+### Voice worker
+- [x] Hidden listen-only recorder: candidate left, AI right, 30-second Opus pieces, SHA-256, sent to the API with retries; failures noted as a "recording_error" event, the interview carries on
+- [x] Spoken disclosure says "recorded and transcribed" only when recording is on; the room shows a "Recording" mark
+- [x] Speech-to-text connection renewed while the AI is speaking, after 13 minutes
+- [x] Tests (7 new)
+
+### Website
+- [x] "View interview" link and attempt status in the Candidates tab
+- [x] Review page `/app/interviews/[id]/sessions/[sessionId]`: player (loaded on click, so every playback is a deliberate, logged act), clickable transcript with the current line highlighted, facts, folded "Interview health", deleted and not-recorded states, other attempts
+- [x] "Recording" mark on the candidate's interview screen
+- [x] Audit log labels for the new actions
+
+### Checks
+- [x] Python tests (401), ruff, mypy, `make check`
+- [x] Web lint, type check, production build
+- [x] Scripted browser run on a scratch stack: 88 s recorded interview; Recording mark shown; review page plays it; clicking a time seeks; current line highlighted; Viewer sees facts only; candidate on the left channel and AI on the right; deletion job removed files, rows and transcript, and the page shows "Deleted on …"
+- [x] Your local database migrated to 0006
+- [ ] Real Gnani speech (needs your key)
+- [ ] Clicked through by hand
 
 ---
 

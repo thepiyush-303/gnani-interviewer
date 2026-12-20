@@ -91,6 +91,14 @@ export type PublicInterview = Schemas["PublicInterviewOut"];
 export type RoomPass = Schemas["JoinOut"];
 export type CandidateSession = Schemas["SessionOut"];
 
+// Recording and review (decisions.md Q20)
+export type AttemptSummary = Schemas["AttemptSummary"];
+export type SessionDetail = Schemas["SessionDetail"];
+export type TranscriptLine = Schemas["TranscriptLine"];
+export type RecordingInfo = Schemas["RecordingOut"];
+export type SessionHealth = Schemas["HealthOut"];
+export type LatencySummary = Schemas["LatencySummary"];
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

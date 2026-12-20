@@ -7,7 +7,7 @@ OPENAPI   := packages/ts-client/openapi.json
 TS_SCHEMA := packages/ts-client/src/schema.ts
 GEN_CHECK := $(CURDIR)/.gen-check
 
-.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent gen check-gen lint test check
+.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent purge gen check-gen lint test check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -34,6 +34,9 @@ dev-web: ## Run the web app on :3000
 
 voice-server: ## Run a local LiveKit server on :7880 (downloads it once into tools/)
 	uv run python scripts/livekit_server.py
+
+purge: ## Delete recordings and transcripts past their retention period, and close stuck attempts (the API also does this in the background)
+	uv run python -m interviewer_api.housekeeping all
 
 dev-agent: ## Run the voice worker (needs the API and the LiveKit server)
 	uv run python -m interviewer_agent.worker dev
