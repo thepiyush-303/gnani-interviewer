@@ -4347,6 +4347,57 @@
         }
       }
     },
+    "/v1/evaluation/quality": {
+      "get": {
+        "tags": [
+          "evaluation"
+        ],
+        "summary": "Evaluation Quality",
+        "operationId": "evaluation_quality_v1_evaluation_quality_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/dev/demo-login": {
       "post": {
         "tags": [
@@ -5435,6 +5486,67 @@
         ],
         "title": "AuthConfigOut"
       },
+      "Calibration": {
+        "properties": {
+          "evaluated": {
+            "type": "integer",
+            "title": "Evaluated"
+          },
+          "bands": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Bands"
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencySpread"
+            },
+            "type": "array",
+            "title": "Competencies"
+          },
+          "rated_scores": {
+            "type": "integer",
+            "title": "Rated Scores"
+          },
+          "overrides": {
+            "type": "integer",
+            "title": "Overrides"
+          },
+          "raised": {
+            "type": "integer",
+            "title": "Raised"
+          },
+          "lowered": {
+            "type": "integer",
+            "title": "Lowered"
+          },
+          "override_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluated",
+          "bands",
+          "competencies",
+          "rated_scores",
+          "overrides",
+          "raised",
+          "lowered",
+          "override_rate"
+        ],
+        "title": "Calibration"
+      },
       "CandidateOut": {
         "properties": {
           "invite_id": {
@@ -5861,6 +5973,76 @@
         ],
         "title": "CandidatesOut"
       },
+      "CaseResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "adversarial": {
+            "type": "boolean",
+            "title": "Adversarial"
+          },
+          "band": {
+            "type": "string",
+            "title": "Band"
+          },
+          "human": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Human"
+          },
+          "rules": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Rules"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "about",
+          "adversarial",
+          "band",
+          "human",
+          "rules",
+          "passed"
+        ],
+        "title": "CaseResult"
+      },
       "ChangeOp": {
         "type": "string",
         "enum": [
@@ -6128,6 +6310,59 @@
           "evidence"
         ],
         "title": "CompetencyScore"
+      },
+      "CompetencySpread": {
+        "properties": {
+          "competency_id": {
+            "type": "string",
+            "title": "Competency Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Scores"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "overrides": {
+            "type": "integer",
+            "title": "Overrides"
+          },
+          "raised": {
+            "type": "integer",
+            "title": "Raised"
+          },
+          "lowered": {
+            "type": "integer",
+            "title": "Lowered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competency_id",
+          "name",
+          "scores",
+          "mean",
+          "overrides",
+          "raised",
+          "lowered"
+        ],
+        "title": "CompetencySpread"
       },
       "ConsentRequest": {
         "properties": {
@@ -8917,6 +9152,111 @@
         ],
         "title": "PublishRequest"
       },
+      "QualityOut": {
+        "properties": {
+          "golden": {
+            "$ref": "#/components/schemas/QualityReport"
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/Calibration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "golden",
+          "calibration"
+        ],
+        "title": "QualityOut"
+      },
+      "QualityReport": {
+        "properties": {
+          "evaluator": {
+            "type": "string",
+            "title": "Evaluator"
+          },
+          "cases": {
+            "type": "integer",
+            "title": "Cases"
+          },
+          "pairs": {
+            "type": "integer",
+            "title": "Pairs"
+          },
+          "kappa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kappa"
+          },
+          "exact": {
+            "type": "number",
+            "title": "Exact"
+          },
+          "within_one": {
+            "type": "number",
+            "title": "Within One"
+          },
+          "status_agreement": {
+            "type": "number",
+            "title": "Status Agreement"
+          },
+          "consistency": {
+            "type": "number",
+            "title": "Consistency"
+          },
+          "swaps": {
+            "items": {
+              "$ref": "#/components/schemas/SwapResult"
+            },
+            "type": "array",
+            "title": "Swaps"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/CaseResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "adversarial_passed": {
+            "type": "integer",
+            "title": "Adversarial Passed"
+          },
+          "adversarial_total": {
+            "type": "integer",
+            "title": "Adversarial Total"
+          },
+          "limits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluator",
+          "cases",
+          "pairs",
+          "kappa",
+          "exact",
+          "within_one",
+          "status_agreement",
+          "consistency",
+          "swaps",
+          "results",
+          "adversarial_passed",
+          "adversarial_total",
+          "limits"
+        ],
+        "title": "QualityReport"
+      },
       "Question": {
         "properties": {
           "id": {
@@ -10246,6 +10586,34 @@
           "message"
         ],
         "title": "StartOut"
+      },
+      "SwapResult": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "change": {
+            "type": "string",
+            "title": "Change"
+          },
+          "max_delta": {
+            "type": "number",
+            "title": "Max Delta"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "change",
+          "max_delta",
+          "passed"
+        ],
+        "title": "SwapResult"
       },
       "SwitchOrgRequest": {
         "properties": {

@@ -2315,3 +2315,23 @@ _Decided 2026-12-20. You asked to focus on what can be shown in a demo video: th
 | D75 | Browsers | **Proctored interviews need desktop Chrome or Edge** (entire-screen sharing and its check). Other browsers are told so. |
 | D76 | Live monitor | **Only if time allows** after the rest. |
 | D77 | Demo data | **`make demo-seed`** creates ready-made finished candidates through the real API paths. |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **Proctoring consent** is taken at the device check (camera, screen share, attention check and an agreement box), not added to the Phase 2 consent notice, so existing notices keep their version.
+- **What blocks and what only notes:** leaving the window (after an 800 ms grace), leaving full screen, stopping the screen share and turning the camera off put up a blocking screen and pause the AI (`interview.away` → `hold_started`/`hold_ended` with `by="proctor"`). No face, more than one face, looking away and the reading pattern show a short banner at most and are written as notes. None of them change a score.
+- **Attention signals** come from MediaPipe face landmarks in the browser, measured against the candidate's own 3-second baseline (medians of iris position, head turn and lid opening). Reading = repeated left-to-right sweeps with line returns. The model files are downloaded by `make vision-model`, not committed.
+- **Evaluator thresholds (`rules-v1`)**: an answer needs at least 10 words to be rated, and at least 4 specific terms from sentences that read as sentences (3+ common words), so lists of buzzwords don't count. Near-duplicate sentences (80% overlap) count once (anti-padding). "I don't know" under 20 words is level 1. Levels: 2 = baseline; 3 = example + own part + result; 4 = also reasons and trade-offs. At most 4 quotes per competency; each quote is checked word for word against the transcript.
+- **Coverage** counts only competencies that were rated. Below 70% the band is "incomplete"; a must-pass competency below 3 caps the band at borderline.
+- **Blind scoring:** the candidate's name is replaced before the evaluator sees the transcript. The review page's Blind review switch hides it from the person too.
+- **Overrides** apply to the latest evaluation; the evaluator's score stays stored next to the person's and feeds the calibration table.
+- **Band, score and note count on the Candidates tab** are shown only to roles that may see interview content (not Viewers). The Evaluation quality page shows only counts, so Viewers may see it.
+
+## What's built (demo track)
+
+- **Candidate side:** proctoring setting; device check with camera, entire-screen share (refused otherwise), second-display warning, attention check and agreement; full screen at Start; blocking screen and AI pause on leaving; camera and screen recorded in 5-second pieces; attention signals; a self-view with recording badges.
+- **API:** migration 0009 (media pieces, evaluations, reviews, score overrides); media upload and seekable playback; proctor events; `evaluations.py` (scores each interview when it ends); review routes (scorecard, re-evaluate, override, decision, integrity acknowledgement); `GET /v1/evaluation/quality`; `demo_seed.py`.
+- **py-common:** `evaluation/` (answer checks shared with the worker, `rules-v1`, golden set, quality harness); `integrity.py` (flag kinds, explanations, innocent causes).
+- **Website:** video panel, scorecard, integrity notes, decision and override, blind review, Candidates tab badges, Evaluation quality page, audit labels.
+- **Commands:** `make vision-model`, `make demo-seed`, `make eval-check`. Shot list: [docs/demo-script.md](docs/demo-script.md).
+- **Not tried in a browser by me:** the proctoring flow and the video panel. The live monitor (D76) was not built.

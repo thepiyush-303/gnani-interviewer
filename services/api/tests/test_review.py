@@ -100,6 +100,10 @@ async def test_scorecard_decision_override_and_integrity(
     assert attempt["overall"] == body["overall"] and attempt["band"]
     assert attempt["flags"] == 2 and attempt["decision"] == "advance"
 
+    # Calibration counts the change and its direction (only numbers, so Viewers may see it).
+    cal = (await team["viewer"].get("/v1/evaluation/quality")).json()["calibration"]
+    assert cal["evaluated"] == 1 and cal["overrides"] == 1 and cal["lowered"] == 1
+
     # Viewers see none of it.
     rows = (await team["viewer"].get(f"/v1/interviews/{iv}/candidates")).json()["candidates"]
     attempt = next(a for c in rows for a in c["attempts"] if a["id"] == sid)
@@ -110,3 +114,13 @@ async def test_scorecard_decision_override_and_integrity(
             f"{url}/decision", json={"decision": "reject", "reason": "nope nope"}
         )
     ).status_code == 403
+
+
+async def test_evaluation_quality(make: ClientFactory, db: Db) -> None:
+    team, *_ = await interview_started(make, db)
+    r = await team["viewer"].get("/v1/evaluation/quality")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["golden"]["kappa"] > 0.8
+    assert all(s["passed"] for s in body["golden"]["swaps"])
+    assert body["calibration"]["evaluated"] == 0 and body["calibration"]["override_rate"] is None

@@ -1283,6 +1283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evaluation/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluation Quality */
+        get: operations["evaluation_quality_v1_evaluation_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/demo-login": {
         parameters: {
             query?: never;
@@ -1679,6 +1696,27 @@ export interface components {
             /** Demo Roles */
             demo_roles: components["schemas"]["MemberRole"][];
         };
+        /** Calibration */
+        Calibration: {
+            /** Evaluated */
+            evaluated: number;
+            /** Bands */
+            bands: {
+                [key: string]: number;
+            };
+            /** Competencies */
+            competencies: components["schemas"]["CompetencySpread"][];
+            /** Rated Scores */
+            rated_scores: number;
+            /** Overrides */
+            overrides: number;
+            /** Raised */
+            raised: number;
+            /** Lowered */
+            lowered: number;
+            /** Override Rate */
+            override_rate: number | null;
+        };
         /** CandidateOut */
         CandidateOut: {
             /**
@@ -1841,6 +1879,27 @@ export interface components {
             /** Accepting */
             accepting: boolean;
         };
+        /** CaseResult */
+        CaseResult: {
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Adversarial */
+            adversarial: boolean;
+            /** Band */
+            band: string;
+            /** Human */
+            human: {
+                [key: string]: number | null;
+            };
+            /** Rules */
+            rules: {
+                [key: string]: number | null;
+            };
+            /** Passed */
+            passed: boolean | null;
+        };
         /**
          * ChangeOp
          * @enum {string}
@@ -1938,6 +1997,25 @@ export interface components {
              * @default false
              */
             needs_human_review: boolean;
+        };
+        /** CompetencySpread */
+        CompetencySpread: {
+            /** Competency Id */
+            competency_id: string;
+            /** Name */
+            name: string;
+            /** Scores */
+            scores: {
+                [key: string]: number;
+            };
+            /** Mean */
+            mean: number | null;
+            /** Overrides */
+            overrides: number;
+            /** Raised */
+            raised: number;
+            /** Lowered */
+            lowered: number;
         };
         /** ConsentRequest */
         ConsentRequest: {
@@ -2953,6 +3031,40 @@ export interface components {
             /** Acknowledged Warnings */
             acknowledged_warnings?: string[];
         };
+        /** QualityOut */
+        QualityOut: {
+            golden: components["schemas"]["QualityReport"];
+            calibration: components["schemas"]["Calibration"];
+        };
+        /** QualityReport */
+        QualityReport: {
+            /** Evaluator */
+            evaluator: string;
+            /** Cases */
+            cases: number;
+            /** Pairs */
+            pairs: number;
+            /** Kappa */
+            kappa: number | null;
+            /** Exact */
+            exact: number;
+            /** Within One */
+            within_one: number;
+            /** Status Agreement */
+            status_agreement: number;
+            /** Consistency */
+            consistency: number;
+            /** Swaps */
+            swaps: components["schemas"]["SwapResult"][];
+            /** Results */
+            results: components["schemas"]["CaseResult"][];
+            /** Adversarial Passed */
+            adversarial_passed: number;
+            /** Adversarial Total */
+            adversarial_total: number;
+            /** Limits */
+            limits: string[];
+        };
         /** Question */
         Question: {
             /** Id */
@@ -3446,6 +3558,17 @@ export interface components {
             resumed: boolean;
             /** Message */
             message: string;
+        };
+        /** SwapResult */
+        SwapResult: {
+            /** Name */
+            name: string;
+            /** Change */
+            change: string;
+            /** Max Delta */
+            max_delta: number;
+            /** Passed */
+            passed: boolean;
         };
         /** SwitchOrgRequest */
         SwitchOrgRequest: {
@@ -6890,6 +7013,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evaluation_quality_v1_evaluation_quality_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
