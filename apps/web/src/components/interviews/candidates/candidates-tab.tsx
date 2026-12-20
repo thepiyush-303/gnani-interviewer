@@ -4,7 +4,7 @@ import { Copy, Link2, Mail, PlayCircle, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import type { CandidateRequestRow, CandidateRow, CandidatesList, CandidateStatus, LinkRules } from "@interviewer/ts-client";
+import type { Band, CandidateRequestRow, CandidateRow, CandidatesList, CandidateStatus, LinkRules } from "@interviewer/ts-client";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, call, errorMessage } from "@/lib/client";
 import {
+  BAND_LABEL,
+  BAND_VARIANT,
+  DECISION_LABEL,
   ACCOMMODATION_LABEL,
   CANDIDATE_STATUS_LABEL,
   REQUEST_KIND_LABEL,
@@ -302,6 +305,22 @@ function LatestAttempt({ row, interviewId }: { row: CandidateRow; interviewId: s
         {SESSION_STATUS_LABEL[latest.status]}
         {row.attempts.length > 1 && ` · attempt ${latest.attempt_no} of ${row.attempts.length}`}
       </span>
+      {(latest.band || (latest.flags ?? 0) > 0 || latest.decision) && (
+        <div className="flex flex-wrap items-center gap-1">
+          {latest.band && (
+            <Badge variant={BAND_VARIANT[latest.band as Band]} title="The evaluator's recommendation">
+              {BAND_LABEL[latest.band as Band]}
+              {latest.overall != null && ` · ${latest.overall.toFixed(1)}`}
+            </Badge>
+          )}
+          {(latest.flags ?? 0) > 0 && (
+            <Badge variant="warning" title="Integrity notes to read">
+              {latest.flags} note{latest.flags === 1 ? "" : "s"}
+            </Badge>
+          )}
+          {latest.decision && <Badge variant="secondary">{DECISION_LABEL[latest.decision]}</Badge>}
+        </div>
+      )}
     </div>
   );
 }

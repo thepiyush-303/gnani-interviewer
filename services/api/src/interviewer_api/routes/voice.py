@@ -10,6 +10,7 @@ Not part of the public OpenAPI document: no browser ever calls these.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -31,6 +32,7 @@ from interviewer_api.candidate_ops import (
 )
 from interviewer_api.db import SessionMaker, platform_session, tenant_session
 from interviewer_api.deps import get_sessions, get_settings
+from interviewer_api.evaluations import evaluate_attempt
 from interviewer_api.interview_ops import api_error
 from interviewer_api.models import (
     OPEN_SESSION_STATUSES,
@@ -70,6 +72,7 @@ from interviewer_common.voice import (
 )
 
 Settings = Annotated[ApiSettings, Depends(get_settings)]
+log = logging.getLogger("interviewer_api.voice")
 Sessions = Annotated[SessionMaker, Depends(get_sessions)]
 Store = Annotated[RecordingStore, Depends(recording_store)]
 RECORDING_CONSENT_ITEM = "recording_transcription"
@@ -273,7 +276,9 @@ async def add_event(session_id: uuid.UUID, body: EventIn, sessions: Sessions) ->
 
 
 @router.post("/end", response_model=EndResponse)
-async def end(session_id: uuid.UUID, body: EndRequest, sessions: Sessions) -> EndResponse:
+async def end(
+    session_id: uuid.UUID, body: EndRequest, request: Request, sessions: Sessions
+) -> EndResponse:
     """How the attempt ended. Asking again after it ended returns the first answer."""
     async with _attempt(sessions, session_id) as (s, attempt):
         if attempt.status not in OPEN_SESSION_STATUSES:
@@ -313,6 +318,14 @@ async def end(session_id: uuid.UUID, body: EndRequest, sessions: Sessions) -> En
                 "voice_to_voice_p50_ms": latency.voice_to_voice_p50_ms,
             },
         )
+        # The scorecard (D73). A failure here never stops the end being recorded.
+        try:
+            async with s.begin_nested():
+                settings: ApiSettings = request.app.state.settings
+                cipher = await org_cipher(s, settings, attempt.org_id)
+                await evaluate_attempt(s, attempt, cipher)
+        except Exception:
+            log.exception("evaluating attempt %s failed", attempt.id)
         return EndResponse(status=body.status, latency=latency)
 
 

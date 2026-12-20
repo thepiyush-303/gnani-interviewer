@@ -1183,6 +1183,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review
+         * @description The scorecard (evaluated now if a finished attempt has none yet), notes and decision.
+         */
+        get: operations["get_review_v1_interviews__interview_id__sessions__session_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re Evaluate
+         * @description A new evaluation version; earlier ones stay as they were (EVAL-12).
+         */
+        post: operations["re_evaluate_v1_interviews__interview_id__sessions__session_id__evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide
+         * @description A person's decision, with a reason (REV-07). Can be changed; each change is audited.
+         */
+        post: operations["decide_v1_interviews__interview_id__sessions__session_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Override Score
+         * @description Change one competency's score, with a reason (REV-08). Kept for calibration.
+         */
+        post: operations["override_score_v1_interviews__interview_id__sessions__session_id__overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/integrity-ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge Integrity
+         * @description The reviewer has read the integrity notes (INT-11).
+         */
+        post: operations["acknowledge_integrity_v1_interviews__interview_id__sessions__session_id__integrity_ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/demo-login": {
         parameters: {
             query?: never;
@@ -1526,6 +1626,14 @@ export interface components {
             ended_at: string | null;
             /** Clock Ms */
             clock_ms: number | null;
+            /** Band */
+            band?: string | null;
+            /** Overall */
+            overall?: number | null;
+            /** Flags */
+            flags?: number | null;
+            /** Decision */
+            decision?: ("advance" | "hold" | "reject") | null;
         };
         /** AuditEntry */
         AuditEntry: {
@@ -1793,6 +1901,44 @@ export interface components {
             /** @description Set when the AI assistant wrote it */
             ai?: components["schemas"]["AiOrigin"] | null;
         };
+        /** CompetencyScore */
+        CompetencyScore: {
+            /** Competency Id */
+            competency_id: string;
+            /** Name */
+            name: string;
+            /** Weight */
+            weight: number;
+            /** Must Pass */
+            must_pass: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "rated" | "insufficient_evidence" | "not_assessed";
+            /** Score */
+            score: number | null;
+            /** Anchor */
+            anchor: string | null;
+            /** Rationale */
+            rationale: string;
+            /** Why Not Higher */
+            why_not_higher: string | null;
+            /** Why Not Lower */
+            why_not_lower: string | null;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /**
+             * Needs Human Review
+             * @default false
+             */
+            needs_human_review: boolean;
+        };
         /** ConsentRequest */
         ConsentRequest: {
             /** Token */
@@ -1839,6 +1985,33 @@ export interface components {
              */
             decision: "approved" | "declined";
         };
+        /** DecisionOut */
+        DecisionOut: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "advance" | "hold" | "reject";
+            /** Reason */
+            reason: string;
+            /** By */
+            by: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** DecisionRequest */
+        DecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "advance" | "hold" | "reject";
+            /** Reason */
+            reason: string;
+        };
         /** DemoLoginRequest */
         DemoLoginRequest: {
             role: components["schemas"]["MemberRole"];
@@ -1848,6 +2021,19 @@ export interface components {
          * @enum {string}
          */
         DoNotConsider: "accent" | "grammar" | "filler_words" | "answer_length" | "tone_of_voice" | "pace" | "nervousness" | "vocabulary";
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Version */
+            version: number;
+            /** Evaluator */
+            evaluator: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            result: components["schemas"]["Scorecard"];
+        };
         /** EventOut */
         EventOut: {
             /** Type */
@@ -1858,6 +2044,25 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** Evidence */
+        Evidence: {
+            /** Id */
+            id: string;
+            /** Seq */
+            seq: number;
+            /** Question Id */
+            question_id: string;
+            /** Quote */
+            quote: string;
+            /** Started Ms */
+            started_ms: number | null;
+            /** Tags */
+            tags: ("example" | "ownership" | "outcome" | "reasoning" | "trade_off" | "follow_through")[];
+            /** After Follow Up */
+            after_follow_up: boolean;
+            /** Verified */
+            verified: boolean;
         };
         /** FamilyMeta */
         FamilyMeta: {
@@ -1878,6 +2083,30 @@ export interface components {
             candidate_qa_s: number;
             /** Close S */
             close_s: number;
+        };
+        /** FlagOut */
+        FlagOut: {
+            /** Type */
+            type: string;
+            /** Label */
+            label: string;
+            /** Explanation */
+            explanation: string;
+            /** Innocent Causes */
+            innocent_causes: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high";
+            /** Clock Ms */
+            clock_ms: number | null;
+            /** Duration Ms */
+            duration_ms: number | null;
+            /** Detail */
+            detail: {
+                [key: string]: string | number | boolean | null;
+            };
         };
         /** FromTemplateRequest */
         FromTemplateRequest: {
@@ -1912,6 +2141,20 @@ export interface components {
             events: components["schemas"]["EventOut"][];
             /** Problems */
             problems: string[];
+        };
+        /** IntegrityOut */
+        IntegrityOut: {
+            /** Flags */
+            flags: components["schemas"]["FlagOut"][];
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /**
+             * Note
+             * @default Notes for a person to check. They never change a score, and nobody is rejected because of them.
+             */
+            note: string;
         };
         /** InterviewDetail */
         InterviewDetail: {
@@ -2056,6 +2299,19 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** InterviewerQa */
+        InterviewerQa: {
+            /** Must Cover Missed */
+            must_cover_missed: number[];
+            /** Follow Ups */
+            follow_ups: number;
+            /** Time Ratio */
+            time_ratio: number | null;
+            /** Passed */
+            passed: boolean;
+            /** Notes */
+            notes: string[];
         };
         /** InviteInfo */
         InviteInfo: {
@@ -2522,6 +2778,33 @@ export interface components {
              */
             created_at: string;
         };
+        /** OverrideOut */
+        OverrideOut: {
+            /** Competency Id */
+            competency_id: string;
+            /** Ai Score */
+            ai_score: number | null;
+            /** Score */
+            score: number;
+            /** Reason */
+            reason: string;
+            /** By */
+            by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** OverrideRequest */
+        OverrideRequest: {
+            /** Competency Id */
+            competency_id: string;
+            /** Score */
+            score: number;
+            /** Reason */
+            reason: string;
+        };
         /**
          * Permission
          * @enum {string}
@@ -2553,6 +2836,16 @@ export interface components {
         PlanWithReport: {
             plan: components["schemas"]["InterviewPlan"];
             report: components["schemas"]["ValidationReport"];
+        };
+        /** Point */
+        Point: {
+            /** Text */
+            text: string;
+            /**
+             * Evidence Ids
+             * @default []
+             */
+            evidence_ids: string[];
         };
         /** PreflightRequest */
         PreflightRequest: {
@@ -2850,6 +3143,22 @@ export interface components {
              */
             decisions_days: number;
         };
+        /** ReviewOut */
+        ReviewOut: {
+            evaluation: components["schemas"]["EvaluationOut"] | null;
+            /** Versions */
+            versions: number[];
+            /** Overall */
+            overall: number | null;
+            /** Band */
+            band: ("strong_advance" | "advance" | "borderline" | "do_not_advance" | "incomplete") | null;
+            /** Overrides */
+            overrides: components["schemas"]["OverrideOut"][];
+            decision: components["schemas"]["DecisionOut"] | null;
+            integrity: components["schemas"]["IntegrityOut"];
+            /** Finished */
+            finished: boolean;
+        };
         /** Role */
         Role: {
             /** Title */
@@ -2974,6 +3283,31 @@ export interface components {
          * @enum {string}
          */
         SchedulingMode: "self_book" | "assigned" | "open_window";
+        /** Scorecard */
+        Scorecard: {
+            /** Evaluator */
+            evaluator: string;
+            /** Overall */
+            overall: number | null;
+            /** Coverage */
+            coverage: number;
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "strong_advance" | "advance" | "borderline" | "do_not_advance" | "incomplete";
+            /** Competencies */
+            competencies: components["schemas"]["CompetencyScore"][];
+            /** Strengths */
+            strengths: components["schemas"]["Point"][];
+            /** Concerns */
+            concerns: components["schemas"]["Point"][];
+            /** Next Round */
+            next_round: string[];
+            qa: components["schemas"]["InterviewerQa"];
+            /** Notes */
+            notes: string[];
+        };
         /**
          * ScreeningAnswerType
          * @enum {string}
@@ -6234,6 +6568,311 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_v1_interviews__interview_id__sessions__session_id__review_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    re_evaluate_v1_interviews__interview_id__sessions__session_id__evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_v1_interviews__interview_id__sessions__session_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    override_score_v1_interviews__interview_id__sessions__session_id__overrides_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledge_integrity_v1_interviews__interview_id__sessions__session_id__integrity_ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
             /** @description Request Entity Too Large */
             413: {

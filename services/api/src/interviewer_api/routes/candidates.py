@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -43,6 +43,10 @@ from interviewer_api.models import (
     CandidateRequest,
     Interview,
     InterviewSession,
+    ScoreOverride,
+    SessionEvaluation,
+    SessionEvent,
+    SessionReview,
     User,
 )
 from interviewer_api.permissions import Permission
@@ -51,6 +55,8 @@ from interviewer_api.routes.interviews import ERRORS
 from interviewer_api.security import require_trusted_origin
 from interviewer_api.settings import ApiSettings
 from interviewer_common.crypto import FieldCipher, normalise_email
+from interviewer_common.evaluation.rules import Scorecard, apply_overrides
+from interviewer_common.integrity import FLAG_KINDS
 
 router = APIRouter(
     prefix="/v1/interviews/{interview_id}",
@@ -80,6 +86,12 @@ class AttemptSummary(BaseModel):
     status: AttemptStatus
     ended_at: dt.datetime | None
     clock_ms: int | None
+    # The scorecard's headline and the integrity note count (DEMO_PLAN.md D5); only for
+    # people who may see the interview's content.
+    band: str | None = None
+    overall: float | None = None
+    flags: int | None = None
+    decision: Literal["advance", "hold", "reject"] | None = None
 
 
 class CandidateOut(BaseModel):
@@ -181,11 +193,50 @@ async def _candidate_rows(
     rows = (await tx.session.execute(query)).all()
     facts = await invite_facts(tx.session, [i.id for i, _ in rows])
     attempts: dict[uuid.UUID, list[AttemptSummary]] = {}
-    for a in await tx.session.scalars(
-        select(InterviewSession)
-        .where(InterviewSession.invite_id.in_([i.id for i, _ in rows]))
-        .order_by(InterviewSession.attempt_no)
-    ):
+    sessions = (
+        await tx.session.scalars(
+            select(InterviewSession)
+            .where(InterviewSession.invite_id.in_([i.id for i, _ in rows]))
+            .order_by(InterviewSession.attempt_no)
+        )
+    ).all()
+    content = tx.can(Permission.SESSIONS_CONTENT)
+    ids = [a.id for a in sessions]
+    cards: dict[uuid.UUID, dict[str, Any]] = {}
+    changed: dict[uuid.UUID, dict[str, int]] = {}
+    flags: dict[uuid.UUID, int] = {}
+    decisions: dict[uuid.UUID, str | None] = {}
+    if content and ids:
+        for sid, result in await tx.session.execute(
+            select(SessionEvaluation.session_id, SessionEvaluation.result)
+            .where(SessionEvaluation.session_id.in_(ids))
+            .order_by(SessionEvaluation.version)
+        ):
+            cards[sid] = result  # the latest version wins
+        for sid, competency, score in await tx.session.execute(
+            select(ScoreOverride.session_id, ScoreOverride.competency_id, ScoreOverride.score)
+            .where(ScoreOverride.session_id.in_(ids))
+            .order_by(ScoreOverride.created_at)
+        ):
+            changed.setdefault(sid, {})[competency] = score
+        for sid, n in await tx.session.execute(
+            select(SessionEvent.session_id, func.count())
+            .where(SessionEvent.session_id.in_(ids), SessionEvent.type.in_(list(FLAG_KINDS)))
+            .group_by(SessionEvent.session_id)
+        ):
+            flags[sid] = int(n)
+        for sid, decision in await tx.session.execute(
+            select(SessionReview.session_id, SessionReview.decision).where(
+                SessionReview.session_id.in_(ids)
+            )
+        ):
+            decisions[sid] = decision
+    for a in sessions:
+        overall, band = None, None
+        if a.id in cards:
+            overall, band = apply_overrides(
+                Scorecard.model_validate(cards[a.id]), changed.get(a.id, {})
+            )
         attempts.setdefault(a.invite_id, []).append(
             AttemptSummary(
                 id=a.id,
@@ -193,6 +244,10 @@ async def _candidate_rows(
                 status=a.status,
                 ended_at=a.ended_at,
                 clock_ms=a.clock_ms,
+                band=band,
+                overall=overall,
+                flags=flags.get(a.id, 0) if content else None,
+                decision=decisions.get(a.id),
             )
         )
     now = await tx.session.scalar(select(func.now()))

@@ -11,10 +11,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/link-button";
+import { Switch } from "@/components/ui/switch";
 import { ApiError, api, call, errorMessage } from "@/lib/client";
 import { END_REASON_LABEL, SESSION_STATUS_LABEL, formatClock, formatDate } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
+import { ReviewPanels } from "./review/scorecard";
 import { VideoPanel, type VideoHandle } from "./review/video-panel";
 
 const STATUS_VARIANT: Record<SessionDetail["status"], "success" | "warning" | "outline" | "secondary"> = {
@@ -59,6 +61,8 @@ function Review({ detail }: { detail: SessionDetail }) {
   const [now, setNow] = useState<number | null>(null);
   const [audioReady, setAudioReady] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  // Blind review hides the name while reading the evidence (the evaluator never sees it).
+  const [blind, setBlind] = useState(false);
   const videos = useRef<VideoHandle | null>(null);
   const base = `/app/interviews/${detail.interview_id}`;
 
@@ -78,9 +82,13 @@ function Review({ detail }: { detail: SessionDetail }) {
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex flex-col gap-1">
           <span className="text-micro uppercase tracking-wider text-muted-foreground">{detail.interview_title}</span>
-          <h1 className="text-title">{detail.candidate_name || "Candidate"}</h1>
+          <h1 className="text-title">{blind ? "Candidate (name hidden)" : detail.candidate_name || "Candidate"}</h1>
         </div>
-        <LinkButton href={`${base}?tab=candidates`} variant="outline" size="sm" className="ml-auto">
+        <label className="ml-auto flex items-center gap-2 self-center text-sm text-muted-foreground">
+          <Switch checked={blind} onCheckedChange={setBlind} aria-label="Blind review" />
+          Blind review
+        </label>
+        <LinkButton href={`${base}?tab=candidates`} variant="outline" size="sm">
           Back to candidates
         </LinkButton>
       </div>
@@ -98,8 +106,8 @@ function Review({ detail }: { detail: SessionDetail }) {
             onTime={(ms) => setNow(ms)}
           />
           <VideoPanel ref={videos} detail={detail} audio={audio} nowMs={now} onReady={() => setVideoReady(true)} />
+          <ReviewPanels detail={detail} canSeek={audioReady || videoReady} onSeek={seek} />
           <Transcript detail={detail} now={now} canSeek={audioReady || videoReady} onSeek={seek} />
-          <IntegrityNotes health={detail.health} />
         </>
       ) : (
         <p className="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
@@ -353,30 +361,6 @@ function Transcript({
         )}
       </CardContent>
     </Card>
-  );
-}
-
-/**
- * Moments the candidate asked the interviewer to break its rules (Phase 5a, D69). The interviewer
- * gave a neutral reply and carried on; this is a note for a person to read, not a score.
- */
-function IntegrityNotes({ health }: { health: SessionHealth }) {
-  const flags = health.events.filter((e) => e.type === "integrity_flag");
-  if (flags.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-1 rounded-xl border border-warning/40 px-4 py-3 text-sm">
-      <p className="font-medium">
-        {flags.length} integrity note{flags.length > 1 ? "s" : ""}
-      </p>
-      <p className="text-muted-foreground">
-        The candidate asked the interviewer for answers, a score or its instructions. It declined and went on.
-        Read the transcript around {flags.length > 1 ? "these moments" : "this moment"} before drawing any
-        conclusion.
-      </p>
-      <p className="font-mono text-xs text-muted-foreground">
-        {flags.map((e) => (e.clock_ms != null ? formatClock(e.clock_ms) : "–")).join(", ")}
-      </p>
-    </div>
   );
 }
 

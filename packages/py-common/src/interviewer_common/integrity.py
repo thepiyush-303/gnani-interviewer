@@ -115,3 +115,38 @@ FLAG_KINDS: dict[str, FlagKind] = {
 
 CONTENT_EVENT_TYPES = frozenset({"integrity_flag", *PROCTOR_EVENT_TYPES})
 """About the candidate, not the technology: shown only to people who may see the transcript."""
+
+
+@dataclass(frozen=True)
+class Flag:
+    type: str
+    label: str
+    explanation: str
+    innocent_causes: str
+    severity: Severity
+    clock_ms: int | None
+    duration_ms: int | None
+    detail: dict[str, object]
+
+
+def flags_from(events: list[tuple[str, int | None, dict[str, object]]]) -> list[Flag]:
+    """Integrity flags, in time order, from ``(type, clock_ms, payload)`` events."""
+    out: list[Flag] = []
+    for type_, clock_ms, payload in events:
+        kind = FLAG_KINDS.get(type_)
+        if kind is None:
+            continue
+        duration = payload.get("duration_ms")
+        out.append(
+            Flag(
+                type=type_,
+                label=kind.label,
+                explanation=kind.explanation,
+                innocent_causes=kind.innocent_causes,
+                severity=kind.severity,
+                clock_ms=clock_ms,
+                duration_ms=int(duration) if isinstance(duration, int | float) else None,
+                detail={k: v for k, v in payload.items() if k != "duration_ms"},
+            )
+        )
+    return sorted(out, key=lambda f: (f.clock_ms is None, f.clock_ms or 0))

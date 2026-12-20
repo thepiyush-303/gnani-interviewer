@@ -3891,6 +3891,462 @@
         }
       }
     },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/review": {
+      "get": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Get Review",
+        "description": "The scorecard (evaluated now if a finished attempt has none yet), notes and decision.",
+        "operationId": "get_review_v1_interviews__interview_id__sessions__session_id__review_get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/evaluate": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Re Evaluate",
+        "description": "A new evaluation version; earlier ones stay as they were (EVAL-12).",
+        "operationId": "re_evaluate_v1_interviews__interview_id__sessions__session_id__evaluate_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/decision": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Decide",
+        "description": "A person's decision, with a reason (REV-07). Can be changed; each change is audited.",
+        "operationId": "decide_v1_interviews__interview_id__sessions__session_id__decision_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/overrides": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Override Score",
+        "description": "Change one competency's score, with a reason (REV-08). Kept for calibration.",
+        "operationId": "override_score_v1_interviews__interview_id__sessions__session_id__overrides_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/integrity-ack": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Acknowledge Integrity",
+        "description": "The reviewer has read the integrity notes (INT-11).",
+        "operationId": "acknowledge_integrity_v1_interviews__interview_id__sessions__session_id__integrity_ack_post",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/dev/demo-login": {
       "post": {
         "tags": [
@@ -4768,6 +5224,55 @@
               }
             ],
             "title": "Clock Ms"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "flags": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flags"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advance",
+                  "hold",
+                  "reject"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
           }
         },
         "type": "object",
@@ -5510,6 +6015,120 @@
         ],
         "title": "Competency"
       },
+      "CompetencyScore": {
+        "properties": {
+          "competency_id": {
+            "type": "string",
+            "title": "Competency Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "must_pass": {
+            "type": "boolean",
+            "title": "Must Pass"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "rated",
+              "insufficient_evidence",
+              "not_assessed"
+            ],
+            "title": "Status"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "anchor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "why_not_higher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not Higher"
+          },
+          "why_not_lower": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not Lower"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "needs_human_review": {
+            "type": "boolean",
+            "title": "Needs Human Review",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "competency_id",
+          "name",
+          "weight",
+          "must_pass",
+          "status",
+          "score",
+          "anchor",
+          "rationale",
+          "why_not_higher",
+          "why_not_lower",
+          "confidence",
+          "evidence"
+        ],
+        "title": "CompetencyScore"
+      },
       "ConsentRequest": {
         "properties": {
           "token": {
@@ -5680,6 +6299,65 @@
         ],
         "title": "DecideRequest"
       },
+      "DecisionOut": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "advance",
+              "hold",
+              "reject"
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "DecisionOut"
+      },
+      "DecisionRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "advance",
+              "hold",
+              "reject"
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "DecisionRequest"
+      },
       "DemoLoginRequest": {
         "properties": {
           "role": {
@@ -5705,6 +6383,34 @@
           "vocabulary"
         ],
         "title": "DoNotConsider"
+      },
+      "EvaluationOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "evaluator": {
+            "type": "string",
+            "title": "Evaluator"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Scorecard"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "evaluator",
+          "created_at",
+          "result"
+        ],
+        "title": "EvaluationOut"
       },
       "EventOut": {
         "properties": {
@@ -5736,6 +6442,72 @@
           "payload"
         ],
         "title": "EventOut"
+      },
+      "Evidence": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "started_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Ms"
+          },
+          "tags": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "example",
+                "ownership",
+                "outcome",
+                "reasoning",
+                "trade_off",
+                "follow_through"
+              ]
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "after_follow_up": {
+            "type": "boolean",
+            "title": "After Follow Up"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "seq",
+          "question_id",
+          "quote",
+          "started_ms",
+          "tags",
+          "after_follow_up",
+          "verified"
+        ],
+        "title": "Evidence"
       },
       "FamilyMeta": {
         "properties": {
@@ -5785,6 +6557,92 @@
         ],
         "title": "FixedSegments",
         "description": "Seconds the interview spends outside questions (the time check adds these)."
+      },
+      "FlagOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "innocent_causes": {
+            "type": "string",
+            "title": "Innocent Causes"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity"
+          },
+          "clock_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Ms"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "detail": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "label",
+          "explanation",
+          "innocent_causes",
+          "severity",
+          "clock_ms",
+          "duration_ms",
+          "detail"
+        ],
+        "title": "FlagOut"
       },
       "FromTemplateRequest": {
         "properties": {
@@ -5887,6 +6745,52 @@
           "problems"
         ],
         "title": "HealthOut"
+      },
+      "IntegrityOut": {
+        "properties": {
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FlagOut"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "Notes for a person to check. They never change a score, and nobody is rejected because of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "flags",
+          "acknowledged_by",
+          "acknowledged_at"
+        ],
+        "title": "IntegrityOut"
       },
       "InterviewDetail": {
         "properties": {
@@ -6237,6 +7141,52 @@
           "updated_at"
         ],
         "title": "InterviewSummary"
+      },
+      "InterviewerQa": {
+        "properties": {
+          "must_cover_missed": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Must Cover Missed"
+          },
+          "follow_ups": {
+            "type": "integer",
+            "title": "Follow Ups"
+          },
+          "time_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Ratio"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "must_cover_missed",
+          "follow_ups",
+          "time_ratio",
+          "passed",
+          "notes"
+        ],
+        "title": "InterviewerQa"
       },
       "InviteInfo": {
         "properties": {
@@ -7439,6 +8389,81 @@
         ],
         "title": "OutboxEmail"
       },
+      "OverrideOut": {
+        "properties": {
+          "competency_id": {
+            "type": "string",
+            "title": "Competency Id"
+          },
+          "ai_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Score"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competency_id",
+          "ai_score",
+          "score",
+          "reason",
+          "by",
+          "created_at"
+        ],
+        "title": "OverrideOut"
+      },
+      "OverrideRequest": {
+        "properties": {
+          "competency_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Competency Id"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Score"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competency_id",
+          "score",
+          "reason"
+        ],
+        "title": "OverrideRequest"
+      },
       "Permission": {
         "type": "string",
         "enum": [
@@ -7530,6 +8555,27 @@
           "report"
         ],
         "title": "PlanWithReport"
+      },
+      "Point": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Point"
       },
       "PreflightRequest": {
         "properties": {
@@ -8339,6 +9385,92 @@
         "type": "object",
         "title": "RetentionPolicy"
       },
+      "ReviewOut": {
+        "properties": {
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strong_advance",
+                  "advance",
+                  "borderline",
+                  "do_not_advance",
+                  "incomplete"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/OverrideOut"
+            },
+            "type": "array",
+            "title": "Overrides"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/IntegrityOut"
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation",
+          "versions",
+          "overall",
+          "band",
+          "overrides",
+          "decision",
+          "integrity",
+          "finished"
+        ],
+        "title": "ReviewOut"
+      },
       "Role": {
         "properties": {
           "title": {
@@ -8646,6 +9778,92 @@
           "open_window"
         ],
         "title": "SchedulingMode"
+      },
+      "Scorecard": {
+        "properties": {
+          "evaluator": {
+            "type": "string",
+            "title": "Evaluator"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "coverage": {
+            "type": "number",
+            "title": "Coverage"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "strong_advance",
+              "advance",
+              "borderline",
+              "do_not_advance",
+              "incomplete"
+            ],
+            "title": "Band"
+          },
+          "competencies": {
+            "items": {
+              "$ref": "#/components/schemas/CompetencyScore"
+            },
+            "type": "array",
+            "title": "Competencies"
+          },
+          "strengths": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Strengths"
+          },
+          "concerns": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Concerns"
+          },
+          "next_round": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Next Round"
+          },
+          "qa": {
+            "$ref": "#/components/schemas/InterviewerQa"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluator",
+          "overall",
+          "coverage",
+          "band",
+          "competencies",
+          "strengths",
+          "concerns",
+          "next_round",
+          "qa",
+          "notes"
+        ],
+        "title": "Scorecard"
       },
       "ScreeningAnswerType": {
         "type": "string",
