@@ -147,7 +147,9 @@ async def test_recording_is_stored_encrypted_reviewed_and_played(
     ]
     for line in lines:
         assert (await worker.post(f"{base}/utterances", json=line)).status_code == 200
-    for event in ("question_asked", "repeat_requested"):
+    probe = {"seq": 4, "speaker": "agent", "kind": "probe", "question_id": q1, "text": "Why?"}
+    assert (await worker.post(f"{base}/utterances", json=probe)).status_code == 200
+    for event in ("question_asked", "repeat_requested", "integrity_flag"):
         await worker.post(
             f"{base}/events",
             json={"type": event, "clock_ms": 15_000, "payload": {"question_id": q1}},
@@ -170,8 +172,10 @@ async def test_recording_is_stored_encrypted_reviewed_and_played(
         "Ready.",
         "Q1?",
         "I built the payments ledger.",
+        "Why?",
     ]
-    assert [line["question_no"] for line in d["transcript"]] == [None, None, 1, 1]
+    assert [line["question_no"] for line in d["transcript"]] == [None, None, 1, 1, 1]
+    assert "integrity_flag" in [e["type"] for e in d["health"]["events"]]
     assert d["status"] == "completed" and d["clock_ms"] == 65_000
     assert d["questions_asked"] == 1 and d["repeats"] == 1
     assert d["recording"] == {
@@ -194,6 +198,8 @@ async def test_recording_is_stored_encrypted_reviewed_and_played(
     # Viewers see the facts, not what was said.
     v = (await team["viewer"].get(url)).json()
     assert v["can_view_content"] is False and v["transcript"] is None
+    # Integrity notes are about the candidate, so they follow the transcript's access.
+    assert "integrity_flag" not in [e["type"] for e in v["health"]["events"]]
     assert v["recording"]["pieces"] == 2 and v["status"] == "completed"
     r = await team["viewer"].get(f"{url}/recording")
     assert r.status_code == 403

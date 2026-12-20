@@ -38,6 +38,8 @@ class AgentSettings(BaseSettings):
     speech_mode: Literal["auto", "gnani", "fake"] = "auto"
     gnani_api_key: SecretStr | None = None
     voice: str = DEFAULT_VOICE
+    # Pre-made audio for the fixed lines (Phase 4, CONV-09); git-ignored.
+    phrase_cache_dir: Path = REPO_ROOT / "var" / "phrase-cache"
 
     @model_validator(mode="after")
     def _stand_in_only_in_development(self) -> AgentSettings:

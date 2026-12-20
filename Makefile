@@ -7,7 +7,7 @@ OPENAPI   := packages/ts-client/openapi.json
 TS_SCHEMA := packages/ts-client/src/schema.ts
 GEN_CHECK := $(CURDIR)/.gen-check
 
-.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent purge gen check-gen lint test check
+.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent synthetic purge gen check-gen lint test check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -40,6 +40,9 @@ purge: ## Delete recordings and transcripts past their retention period, and clo
 
 dev-agent: ## Run the voice worker (needs the API and the LiveKit server)
 	uv run python -m interviewer_agent.worker dev
+
+synthetic: ## Run the synthetic candidate against the running API, LiveKit server and worker (Phase 4)
+	uv run python -m interviewer_agent.synthetic
 
 gen: ## Regenerate JSON Schema, OpenAPI and TypeScript types from the Python models
 	uv run python -m interviewer_common.schema_export $(SCHEMA)

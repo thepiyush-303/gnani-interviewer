@@ -365,10 +365,22 @@ SESSION_STATUSES = (
 (Phase 3a, decisions.md Q19). The last four are final."""
 OPEN_SESSION_STATUSES = ("created", "live")
 UTTERANCE_SPEAKERS = ("agent", "candidate")
-UTTERANCE_KINDS = ("intro", "question", "repeat", "closing", "reply", "answer")
+UTTERANCE_KINDS = (
+    "intro",
+    "question",
+    "probe",
+    "repeat",
+    "prompt",
+    "closing",
+    "reply",
+    "answer",
+    "request",
+)
 """Agent: intro (greeting, AI disclosure, readiness question), question (with the
-acknowledgement before it), repeat, closing. Candidate: reply (to the readiness
-question), answer (to an interview question)."""
+acknowledgement before it), probe (a follow-up; Phase 5a), repeat, prompt (a silence
+nudge, hold or mic line, an "I'm an AI" answer; Phase 4), closing. Candidate: reply (to
+the readiness question), answer (to an interview question), request ("can you repeat
+that?", "give me a minute"; Phase 4)."""
 UTTERANCE_SOURCES = ("realtime", "batch")
 
 

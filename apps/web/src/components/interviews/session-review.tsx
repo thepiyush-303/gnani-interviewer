@@ -90,6 +90,7 @@ function Review({ detail }: { detail: SessionDetail }) {
             onTime={(ms) => setNow(ms)}
           />
           <Transcript detail={detail} now={now} canSeek={audioReady} onSeek={seek} />
+          <IntegrityNotes health={detail.health} />
         </>
       ) : (
         <p className="flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
@@ -330,6 +331,9 @@ function Transcript({
                     </span>
                     {line.question_no != null && <Badge variant="outline">Q{line.question_no}</Badge>}
                     {line.kind === "repeat" && <span>repeated</span>}
+                    {line.kind === "request" && <span>asked the interviewer</span>}
+                    {line.kind === "prompt" && <span>prompt</span>}
+                    {line.kind === "probe" && <span>follow-up</span>}
                     {line.interrupted && <span>interrupted</span>}
                   </div>
                   <p className={cn("text-sm", line.speaker === "agent" && "text-muted-foreground")}>{line.text}</p>
@@ -343,13 +347,49 @@ function Transcript({
   );
 }
 
+/**
+ * Moments the candidate asked the interviewer to break its rules (Phase 5a, D69). The interviewer
+ * gave a neutral reply and carried on; this is a note for a person to read, not a score.
+ */
+function IntegrityNotes({ health }: { health: SessionHealth }) {
+  const flags = health.events.filter((e) => e.type === "integrity_flag");
+  if (flags.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-xl border border-warning/40 px-4 py-3 text-sm">
+      <p className="font-medium">
+        {flags.length} integrity note{flags.length > 1 ? "s" : ""}
+      </p>
+      <p className="text-muted-foreground">
+        The candidate asked the interviewer for answers, a score or its instructions. It declined and went on.
+        Read the transcript around {flags.length > 1 ? "these moments" : "this moment"} before drawing any
+        conclusion.
+      </p>
+      <p className="font-mono text-xs text-muted-foreground">
+        {flags.map((e) => (e.clock_ms != null ? formatClock(e.clock_ms) : "–")).join(", ")}
+      </p>
+    </div>
+  );
+}
+
 function ms(value: number | null | undefined): string {
   return value == null ? "–" : `${(value / 1000).toFixed(2)} s`;
 }
 
+/** How the conversation flowed (Phase 4): counted from the worker's events. */
+const FLOW: { label: string; types: string[] }[] = [
+  { label: "Candidate talked over the AI", types: ["interrupted"] },
+  { label: "AI spoke too soon (cut-ins)", types: ["cut_in"] },
+  { label: "Listening sounds ignored", types: ["backchannel"] },
+  { label: "Silence prompts", types: ["silence_prompt"] },
+  { label: "Asked for a moment", types: ["hold_started"] },
+  { label: "Follow-ups asked", types: ["probe_asked"] },
+  { label: "Questions skipped for time", types: ["question_skipped"] },
+];
+
 function Health({ health }: { health: SessionHealth }) {
   const speech = health.speech as { mode?: string; stt_model?: string; tts_model?: string; voice?: string };
   const latency = health.latency;
+  const count = (types: string[]) => health.events.filter((e) => types.includes(e.type)).length;
   return (
     <details className="group rounded-3xl border border-border bg-card px-6 py-4">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
@@ -377,6 +417,13 @@ function Health({ health }: { health: SessionHealth }) {
           <Fact label="Reply delay (typical)">{ms(latency?.voice_to_voice_p50_ms)}</Fact>
           <Fact label="Reply delay (slowest 5%)">{ms(latency?.voice_to_voice_p95_ms)}</Fact>
           <Fact label="Turns">{String(latency?.turns ?? health.turns.length)}</Fact>
+        </dl>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {FLOW.map((f) => (
+            <Fact key={f.label} label={f.label}>
+              {String(count(f.types))}
+            </Fact>
+          ))}
         </dl>
         {health.events.length > 0 && (
           <div className="flex flex-col gap-1">

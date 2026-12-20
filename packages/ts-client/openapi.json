@@ -8655,10 +8655,13 @@
             "enum": [
               "intro",
               "question",
+              "probe",
               "repeat",
+              "prompt",
               "closing",
               "reply",
-              "answer"
+              "answer",
+              "request"
             ],
             "title": "Kind"
           },

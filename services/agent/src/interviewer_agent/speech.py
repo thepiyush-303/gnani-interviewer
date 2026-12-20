@@ -18,6 +18,9 @@ SLOWER_SPEED = 0.85
 """The candidate's "slower AI speech" setting (Q19 technical note). timbre-v3.0 accepts
 0.8 to 1.2."""
 TTS_SAMPLE_RATE = 24_000  # idea.md §6.4
+STT_MIN_SILENCE_MS = 300
+"""Gnani closes a piece of speech after this much silence (its default is 500 ms). Shorter
+means the transcript arrives sooner; LiveKit joins the pieces into one turn (idea.md §2)."""
 
 
 def describe(settings: AgentSettings, language: str = "en-IN") -> SpeechSetup:
@@ -98,6 +101,7 @@ def build(settings: AgentSettings, script: InterviewScript) -> Speech:
         language=script.language,
         keyterms=script.keyterms or None,
         topic=f"A job interview for the {script.role} role.",
+        min_silence_ms=STT_MIN_SILENCE_MS,
     )
     return Speech(
         stt=recogniser,

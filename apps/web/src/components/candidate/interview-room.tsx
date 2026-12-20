@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, CaptionsOff, Mic, MicOff, PhoneOff, RotateCcw, Volume2, Wifi, WifiOff } from "lucide-react";
+import { Captions, CaptionsOff, Mic, MicOff, Pause, PhoneOff, Play, RotateCcw, Volume2, Wifi, WifiOff } from "lucide-react";
 import {
   ConnectionQuality,
   Room,
@@ -33,10 +33,19 @@ import { cn } from "@/lib/utils";
 /** Names shared with the voice worker (services/agent/.../worker.py). */
 const RPC_REPEAT = "interview.repeat";
 const RPC_END = "interview.end";
+const RPC_HOLD = "interview.hold";
+const RPC_RESUME = "interview.resume";
+const RPC_MIC = "interview.mic";
+/** No sound at all from the microphone for this long: it may be dead or switched off (CONV-18). */
+const MIC_SILENT_AFTER_MS = 20_000;
+/** Below this level the microphone is sending digital silence, not a quiet room. */
+const MIC_DEAD_LEVEL = 0.00001;
+/** Above this level while muted, the candidate is probably talking (matrix scenario 8). */
+const MUTED_SPEECH_LEVEL = 0.02;
 const CAPTION_TOPIC = "lk.transcription";
 
 type AgentState = "connecting" | "initializing" | "idle" | "listening" | "thinking" | "speaking";
-type Stage = "intro" | "questions" | "closing" | "ended";
+type Stage = "intro" | "warmup" | "questions" | "closing" | "ended";
 type Progress = {
   stage: Stage;
   question: number;
@@ -45,6 +54,7 @@ type Progress = {
   clockStartedMs: number | null;
   speech: string;
   recording: boolean;
+  hold: boolean;
 };
 type Failure = { title: string; body: string; retry: boolean };
 
@@ -116,6 +126,7 @@ function readProgress(attributes: Readonly<Record<string, string>>): Progress | 
     clockStartedMs: Number.isFinite(started) && started > 0 ? started : null,
     speech: attributes["interview.speech"] ?? "",
     recording: attributes["interview.recording"] === "1",
+    hold: attributes["interview.hold"] === "1",
   };
 }
 
@@ -130,6 +141,7 @@ function clock(ms: number): string {
 
 function stageLabel(progress: Progress | null): string {
   if (!progress || progress.stage === "intro") return "Introduction";
+  if (progress.stage === "warmup") return "Warm-up";
   if (progress.stage === "questions") return `Question ${progress.question} of ${progress.questions}`;
   return "Wrapping up";
 }
@@ -156,6 +168,8 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [micSilent, setMicSilent] = useState(false);
+  const [mutedSpeaking, setMutedSpeaking] = useState(false);
 
   const roomRef = useRef<Room | null>(null);
   const micRef = useRef<LocalAudioTrack | null>(null);
@@ -163,6 +177,7 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
   const audioBox = useRef<HTMLDivElement | null>(null);
   const orb = useRef<HTMLDivElement | null>(null);
   const micMeter = useRef<HTMLDivElement | null>(null);
+  const mutedRef = useRef(false);
   const onLeftRef = useRef(onLeft);
   useEffect(() => {
     onLeftRef.current = onLeft;
@@ -294,6 +309,57 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
     return () => window.clearInterval(timer);
   }, [progress?.clockStartedMs]);
 
+  // Mic check (CONV-18, matrix scenario 8): a copy of the raw microphone keeps sounding while
+  // muted, so we can tell "no sound at all" (a dead or switched-off mic) from a quiet room, and
+  // notice someone talking while muted.
+  useEffect(() => {
+    if (!connected) return;
+    const source = micRef.current?.mediaStreamTrack;
+    if (!source) return;
+    const copy = source.clone();
+    const audio = new AudioContext();
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 2048;
+    audio.createMediaStreamSource(new MediaStream([copy])).connect(analyser);
+    void audio.resume();
+    const samples = new Float32Array(analyser.fftSize);
+    let deadSince: number | null = null;
+    let silentSent = false;
+    let loudSince: number | null = null;
+    let mutedSpeechUntil = 0;
+    const timer = window.setInterval(() => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const s of samples) sum += s * s;
+      const level = Math.sqrt(sum / samples.length);
+      const at = Date.now();
+      const muted = mutedRef.current;
+      // A dead microphone: digital silence while unmuted.
+      deadSince = !muted && level < MIC_DEAD_LEVEL ? (deadSince ?? at) : null;
+      const silent = deadSince !== null && at - deadSince >= MIC_SILENT_AFTER_MS;
+      if (silent !== silentSent) {
+        silentSent = silent;
+        setMicSilent(silent);
+        const agent = agentRef.current;
+        const room = roomRef.current;
+        if (agent && room) {
+          void room.localParticipant
+            .performRpc({ destinationIdentity: agent.identity, method: RPC_MIC, payload: silent ? "silent" : "ok" })
+            .catch(() => undefined);
+        }
+      }
+      // Talking while muted: loud for 0.4 s; the banner stays a few seconds after.
+      loudSince = muted && level > MUTED_SPEECH_LEVEL ? (loudSince ?? at) : null;
+      if (loudSince !== null && at - loudSince >= 400) mutedSpeechUntil = at + 4000;
+      setMutedSpeaking(muted && at < mutedSpeechUntil);
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      copy.stop();
+      void audio.close();
+    };
+  }, [connected]);
+
   // Warn before closing the tab mid-interview: leaving ends the attempt.
   useEffect(() => {
     if (!connected || progress?.stage === "ended") return;
@@ -327,6 +393,7 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
     if (!mic) return;
     if (muted) await mic.unmute();
     else await mic.mute();
+    mutedRef.current = !muted;
     setMuted(!muted);
   }
 
@@ -370,6 +437,7 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
   const overTime = elapsedMs > durationMs;
   const speaking = shownState === "speaking";
   const ended = progress?.stage === "ended";
+  const onHold = !!progress?.hold && !ended;
   const q = QUALITY[quality];
 
   return (
@@ -428,11 +496,26 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
               />
             </div>
             <p className="text-body-lg font-medium" role="status" aria-live="polite">
-              {ended ? "Interview finished" : STATE_LABEL[shownState]}
+              {ended ? "Interview finished" : onHold && !speaking ? "On hold" : STATE_LABEL[shownState]}
             </p>
             {!ended && (shownState === "listening" || shownState === "idle") && (
-              <p className="text-sm text-muted-foreground">
-                {muted ? "You're muted. Unmute to answer." : "Take your time. Pause when you've finished your answer."}
+              <p className="text-center text-sm text-muted-foreground">
+                {muted
+                  ? "You're muted. Unmute to answer."
+                  : onHold
+                    ? "Take the time you need. Say \u201cI\u2019m ready\u201d or press I\u2019m ready to continue."
+                    : "Take your time. Pause when you've finished your answer."}
+              </p>
+            )}
+            {mutedSpeaking && (
+              <p role="alert" className="rounded-lg bg-warning/10 px-3 py-2 text-sm font-medium text-warning">
+                You&apos;re muted, so the interviewer can&apos;t hear you. Press Unmute to answer.
+              </p>
+            )}
+            {micSilent && !muted && (
+              <p role="alert" className="max-w-md rounded-lg bg-warning/10 px-3 py-2 text-center text-sm text-warning">
+                We can&apos;t hear any sound from your microphone. Check that it&apos;s connected, switched on and
+                not muted on the device itself.
               </p>
             )}
           </div>
@@ -466,6 +549,19 @@ export function InterviewRoom({ token, view, onLeft }: { token: string; view: Ca
             <Button variant="outline" onClick={() => void ask(RPC_REPEAT)} disabled={!connected || speaking || ended}>
               <RotateCcw /> Repeat question
             </Button>
+            {onHold ? (
+              <Button variant="outline" onClick={() => void ask(RPC_RESUME)} disabled={!connected}>
+                <Play /> I&apos;m ready
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => void ask(RPC_HOLD)}
+                disabled={!connected || ended || progress?.stage === "closing"}
+              >
+                <Pause /> I need a moment
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setShowCaptions((on) => !on)} aria-pressed={showCaptions}>
               {showCaptions ? <CaptionsOff /> : <Captions />}
               {showCaptions ? "Hide captions" : "Show captions"}
