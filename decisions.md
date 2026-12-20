@@ -2196,11 +2196,13 @@ _Decided 2026-12-20, by your answers while planning Phase 3b (D53). The technica
 
 ## What's built (Phase 3b)
 
-_Built 2026-12-20 on `phase-3b-recording-transcripts`; not committed yet. Progress and checks: PROGRESS.md._
+_Built 2026-12-20 on `phase-3b-recording-transcripts`; committed and pushed. Progress and checks: PROGRESS.md._
 
 - **Recording (D55):** the worker's hidden recorder builds two channels on the interview clock (candidate left, AI right), cuts 30-second Opus pieces and sends each to `PUT /internal/v1/voice/sessions/{id}/recording/{n}` with its SHA-256. The API checks the fingerprint, encrypts the piece with the company key (bound to the attempt and piece number) and writes it to `RECORDINGS_DIR`; a row per piece goes to `recording_segments` (row-level security). Without recording consent, or after deletion, pieces are refused. The room shows a "Recording" mark.
 - **Review (D56, D57):** `GET /v1/interviews/{id}/sessions/{session_id}` returns facts for anyone who can see candidates; the transcript only with the new `sessions.content` permission (Admin, Recruiter, Hiring Manager). `GET …/recording` decrypts and checks each piece and joins them into one WebM/Opus file by **copying the audio packets**, not re-encoding: an hour joins in about 0.4 s and stays within 20 ms of the transcript's times; a lost piece plays as silence. Both are audited (`interview.transcript_opened`, `interview.recording_opened`). The page loads the audio only when "Play recording" is clicked, so the audit log shows real playbacks, not page views.
 - **Clean-up (D58):** inside the API, every minute stuck "live" attempts with no word from the worker for 90 s become `interrupted` / `worker_lost`; every 6 hours recordings and transcript text past `recordings_days` / `transcripts_days` (180 by default) are deleted, files first, with one `retention.content_deleted` audit entry each. The facts (status, length, timings) stay. `make purge` runs both by hand. Setting `HOUSEKEEPING=false` turns the loop off (tests do).
 - **Long interviews:** the worker renews the speech-to-text connection while the AI is speaking once it is 13 minutes old (an `stt_renewed` event), so Gnani's 15-minute cut doesn't land mid-answer.
-- **Not tested yet:** real Gnani speech (no key yet), and recordings longer than about 90 s in the browser (an hour was tested on the joining step alone).
+- **Real Gnani speech works (tried 2026-12-20 with your key):** voice-to-voice P50 1.58 s, P95 1.72 s over 3 answers; most of it is the fixed 1.2 s end-of-answer wait. It sounds scripted: fixing that is Phase 4 (turn-taking, interruptions, silences, voice) and Phase 5 (Claude writes what the AI says).
+- **Fixes after the first real run (technical, no product change):** the worker now hands LiveKit its address and keys from `.env` (LiveKit reads only the shell's environment, so `make dev-agent` failed with "ws_url is required"); and it logs at the start of each interview whether it uses Gnani speech or the stand-in voice.
+- **Not tested yet:** recordings longer than a few minutes in the browser (an hour was tested on the joining step alone).
 

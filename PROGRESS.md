@@ -2,7 +2,7 @@
 
 Where the build stands, phase by phase. Decisions live in [decisions.md](decisions.md); the phase plan is in [idea.md §7](idea.md). This file is updated as work is done (decisions.md D46).
 
-_Last updated: 2026-12-20 (Phase 3b built and checked; not committed yet)._
+_Last updated: 2026-12-20 (Phase 3b pushed; real Gnani speech tested; Phase 4 starting)._
 
 | Phase | What | Status | Branch |
 | --- | --- | --- | --- |
@@ -10,8 +10,8 @@ _Last updated: 2026-12-20 (Phase 3b built and checked; not committed yet)._
 | 1a | Recruiter setup: sign-in, team, interview editor, publishing | Done, merged | `phase-1a-recruiter-setup` (PR #2) |
 | 1b | AI assistant, new look, light and dark themes | Done, merged | `phase-1b-ai-assistant` |
 | 2 | Candidate entry: links, landing, consent, pre-flight | Done, merged | `phase-2-candidate-entry` (PR #3) |
-| 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged; real Gnani speech untested) | `phase-3a-voice-interview` |
-| 3b | Recording, recruiter's transcript view, deletion, hardening | Built, not committed (real Gnani speech untested) | `phase-3b-recording-transcripts` |
+| 3a | Voice interview: room, speech, scripted interview, transcript, timings | Done, pushed (not merged) | `phase-3a-voice-interview` |
+| 3b | Recording, recruiter's transcript view, deletion, hardening | Done, pushed (not merged) | `phase-3b-recording-transcripts` |
 
 ---
 
@@ -46,8 +46,13 @@ _Last updated: 2026-12-20 (Phase 3b built and checked; not committed yet)._
 - [x] Web lint, type check, production build
 - [x] Scripted browser run on a scratch stack: 88 s recorded interview; Recording mark shown; review page plays it; clicking a time seeks; current line highlighted; Viewer sees facts only; candidate on the left channel and AI on the right; deletion job removed files, rows and transcript, and the page shows "Deleted on …"
 - [x] Your local database migrated to 0006
-- [ ] Real Gnani speech (needs your key)
-- [ ] Clicked through by hand
+- [x] Real Gnani speech, tried by you (2026-12-20): the AI spoke with the Timbre voice and understood the answers; recorded with a "Repeat" and an early end. 3 answers: voice-to-voice P50 1.58 s, P95 1.72 s (end-of-answer wait 1.2 s, Gnani's final transcript 0.74 s after speech ended, first voice audio 0.12 s). It sounds scripted and robotic: Phase 4 (turn-taking and voice) and Phase 5 (Claude as the interviewer) address that.
+- [x] Clicked through by hand (you, with a real microphone)
+- [x] Committed and pushed
+
+### Fixes after your first real run (2026-12-20)
+- `make dev-agent` failed with "ws_url is required": LiveKit reads its address and keys only from the shell, not from `.env`. The worker now passes them from its settings (the shell still wins over `.env`).
+- The worker's terminal now says at the start of each interview whether it uses Gnani speech or the stand-in voice (the stand-in is a hum with no words, used when `GNANI_API_KEY` is empty).
 
 ---
 
@@ -87,12 +92,12 @@ _Last updated: 2026-12-20 (Phase 3b built and checked; not committed yet)._
 - [x] Scripted browser run (Chrome, simulated microphone, stand-in speech): a whole interview with one "Repeat question" (6 answers, about 100 s, status completed, 14 transcript lines, 6 turn timings); a second candidate ending early in the light theme (ended by candidate); a third whose browser was killed mid-interview (interrupted, `candidate_left`, about 20 s later). No browser errors.
 - [x] Measured with stand-in speech: voice-to-voice P50 1.23 s, P95 1.23 s, nearly all of it the 1.2 s wait that decides an answer has ended. Real Gnani adds its speech-to-text and voice start-up time on top.
 - [x] Your local database migrated to 0005
-- [ ] Real Gnani speech (needs your key)
-- [ ] Clicked through by hand
+- [x] Real Gnani speech (tried by you on 2026-12-20; see Phase 3b)
+- [x] Clicked through by hand
 - [x] Committed and pushed
 
 ### Not done yet, and honest limits
-- **Real speech is untested.** No Gnani key yet, so every run used the stand-in voice (a tone) and stand-in transcripts. The Gnani settings follow the plugin's code, not a live call.
+- ~~**Real speech is untested.**~~ Tested with your Gnani key on 2026-12-20 (see Phase 3b).
 - **No recording yet** (3b). The AI says "transcribed", not "recorded".
 - **A crashed worker can leave an attempt "live".** If the worker process is killed outright, nothing reports the end; the attempt stays "live" and the candidate can rejoin it. A clean-up job for this is 3b hardening.
 - **Leaving ends the attempt.** A browser refresh mid-interview counts as leaving; LiveKit's own reconnect covers short network blips only.

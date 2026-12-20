@@ -506,9 +506,16 @@ class InterviewerAgent(Agent):
 # ---------------------------------------------------------------- the worker
 
 
+_settings = AgentSettings()
+
 server = AgentServer(
     # One process kept warm, so an interview starts without waiting for a new one.
     num_idle_processes=1,
+    # LiveKit itself reads only the shell's environment, not the repository's .env:
+    # hand it our settings (which read both, the shell first).
+    ws_url=_settings.livekit_url,
+    api_key=_settings.livekit_api_key,
+    api_secret=_settings.livekit_api_secret.get_secret_value(),
 )
 
 
@@ -524,6 +531,10 @@ async def entrypoint(ctx: JobContext) -> None:
     meta = DispatchMetadata.model_validate_json(ctx.job.metadata or "{}")
     api = ApiClient(settings.api_base_url, settings.api_token, meta.session_id)
     setup = speech.describe(settings)
+    if setup.mode == "gnani":
+        log.info("speech: Gnani (%s, %s, voice %s)", setup.stt_model, setup.tts_model, setup.voice)
+    else:
+        log.warning("speech: stand-in voice (a hum, no words): GNANI_API_KEY is not set")
     try:
         script = await api.begin(BeginRequest(speech=setup))
     except SessionEnded:
@@ -586,7 +597,7 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
 
-server.rtc_session(entrypoint, agent_name=AgentSettings().livekit_agent_name)
+server.rtc_session(entrypoint, agent_name=_settings.livekit_agent_name)
 
 
 def main() -> None:
