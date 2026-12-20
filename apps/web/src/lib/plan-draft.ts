@@ -42,6 +42,7 @@ export function asDraft(raw: Record<string, unknown>): Draft {
     warmup: true,
     practice_question: true,
     candidate_qa: true,
+    proctoring: true,
   };
   return draft;
 }

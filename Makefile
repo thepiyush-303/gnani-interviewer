@@ -15,6 +15,10 @@ help: ## List targets
 setup: ## Install Python and Node dependencies
 	uv sync
 	$(PNPM) install
+	./scripts/vision-model.sh
+
+vision-model: ## Download the face model for the attention checks into apps/web/public/mediapipe/
+	./scripts/vision-model.sh
 
 env: ## Create .env with fresh local secrets, or add new settings to it (never changes a line)
 	uv run python scripts/init_env.py

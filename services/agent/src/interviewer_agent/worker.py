@@ -136,6 +136,8 @@ RPC_END = "interview.end"
 RPC_HOLD = "interview.hold"
 RPC_RESUME = "interview.resume"
 RPC_MIC = "interview.mic"
+RPC_AWAY = "interview.away"
+"""The candidate's page: ``away`` when they left the window (D72), ``back`` when they return."""
 
 
 def _ms(seconds: float | None) -> int | None:
@@ -252,6 +254,8 @@ class InterviewRun:
         self._cut_short = False
         self._mic_silent = False
         self._mic_warned = False
+        self._away = False
+        """The candidate's page reported they left the interview window (D72)."""
         self._goodbye_pending = False
 
     # ------------------------------------------------------------ clock
@@ -662,6 +666,8 @@ class InterviewRun:
             if line is not None:
                 self.say(line)
             return json.dumps({"ok": True})
+        if data.method == RPC_AWAY:
+            return await self._on_away(data.payload == "away")
         if data.method == RPC_MIC:
             silent = data.payload == "silent"
             if silent != self._mic_silent:
@@ -686,6 +692,30 @@ class InterviewRun:
             await self.publish_state()
             return json.dumps({"ok": True})
         return json.dumps({"ok": False, "error": "unknown_method"})
+
+    async def _on_away(self, away: bool) -> str:
+        d = self.director
+        if away:
+            if self._away or d.finished:
+                return json.dumps({"ok": True})
+            line = d.away()
+            if line is None:
+                return json.dumps({"ok": True})
+            self._away = True
+            self.event("hold_started", by="proctor")
+            self.pacing.hold(time.monotonic())
+            if self.session.current_speech is not None:
+                await self.session.interrupt()
+            self.say(line)
+            return json.dumps({"ok": True})
+        if not self._away:
+            return json.dumps({"ok": True})
+        self._away = False
+        line = d.resume()
+        self._end_hold("proctor", already=True)
+        if line is not None:
+            self.say(line)
+        return json.dumps({"ok": True})
 
     def _end_hold(self, by: str, *, already: bool = False) -> None:
         if self.director.on_hold or already:
@@ -1029,7 +1059,7 @@ async def entrypoint(ctx: JobContext) -> None:
     if script.recording:  # only with the candidate's recording consent (the API decides)
         api.on_piece_lost = run.on_piece_lost
         await run.start_recording(settings)
-    for method in (RPC_REPEAT, RPC_END, RPC_HOLD, RPC_RESUME, RPC_MIC):
+    for method in (RPC_REPEAT, RPC_END, RPC_HOLD, RPC_RESUME, RPC_MIC, RPC_AWAY):
         ctx.room.local_participant.register_rpc_method(method, run.on_rpc)
     ctx.room.on("participant_disconnected", run.on_participant_left)
     # Pre-made phrases load (or are made, the first time) while the candidate joins.

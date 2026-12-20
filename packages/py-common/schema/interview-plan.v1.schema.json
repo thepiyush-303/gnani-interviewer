@@ -249,6 +249,11 @@
           "default": true,
           "title": "Candidate Qa",
           "type": "boolean"
+        },
+        "proctoring": {
+          "default": true,
+          "title": "Proctoring",
+          "type": "boolean"
         }
       },
       "title": "InterviewSettings",

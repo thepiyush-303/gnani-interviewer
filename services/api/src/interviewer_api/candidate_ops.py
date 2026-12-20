@@ -293,6 +293,8 @@ class InterviewFacts:
     retention_days: int
     consent_profile: str
     version: InterviewVersion
+    proctoring: bool = False
+    """Camera, screen and full screen during the interview (decisions.md D71)."""
 
 
 async def interview_facts(session: AsyncSession, interview: Interview) -> InterviewFacts | None:
@@ -312,6 +314,7 @@ async def interview_facts(session: AsyncSession, interview: Interview) -> Interv
         retention_days=org_settings.retention.recordings_days,
         consent_profile=plan.consent_profile,
         version=version,
+        proctoring=plan.settings.proctoring,
     )
 
 

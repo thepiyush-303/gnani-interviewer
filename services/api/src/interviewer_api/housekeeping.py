@@ -34,7 +34,9 @@ from interviewer_api.db import (
 from interviewer_api.models import (
     OPEN_SESSION_STATUSES,
     InterviewSession,
+    MediaChunk,
     RecordingSegment,
+    SessionEvaluation,
     SessionUtterance,
 )
 from interviewer_api.recordings import LocalRecordingStore, RecordingStore
@@ -156,13 +158,20 @@ async def _purge_one(
             return 0, 0
         n_pieces = n_lines = 0
         if recording_due and attempt.recording_deleted_at is None:
-            keys = (
-                await s.scalars(
-                    select(RecordingSegment.storage_key).where(
-                        RecordingSegment.session_id == attempt.id
+            keys = [
+                *(
+                    await s.scalars(
+                        select(RecordingSegment.storage_key).where(
+                            RecordingSegment.session_id == attempt.id
+                        )
                     )
-                )
-            ).all()
+                ).all(),
+                *(
+                    await s.scalars(
+                        select(MediaChunk.storage_key).where(MediaChunk.session_id == attempt.id)
+                    )
+                ).all(),
+            ]
             # Files first: if this transaction fails, the rows remain and the next run
             # deletes again (deleting a missing file is fine).
             for key in keys:
@@ -170,11 +179,16 @@ async def _purge_one(
             await s.execute(
                 delete(RecordingSegment).where(RecordingSegment.session_id == attempt.id)
             )
+            await s.execute(delete(MediaChunk).where(MediaChunk.session_id == attempt.id))
             attempt.recording_deleted_at = now
             n_pieces = len(keys)
         if transcript_due and attempt.transcript_deleted_at is None:
             result = await s.execute(
                 delete(SessionUtterance).where(SessionUtterance.session_id == attempt.id)
+            )
+            # Evaluations quote the transcript, so they go with it.
+            await s.execute(
+                delete(SessionEvaluation).where(SessionEvaluation.session_id == attempt.id)
             )
             attempt.transcript_deleted_at = now
             n_lines = int(getattr(result, "rowcount", 0) or 0)

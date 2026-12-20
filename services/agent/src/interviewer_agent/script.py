@@ -84,6 +84,10 @@ SCAFFOLD = (
     "That's okay. Take a moment if you like. You could also tell me how you'd approach it, "
     "or about something similar you've done."
 )
+AWAY = (
+    "It looks like you left the interview window. Please come back to the interview, "
+    "and we'll carry on from where we were."
+)
 MIC_SILENT = (
     "I can't hear anything from your microphone. Please check that it's connected and not muted."
 )
@@ -97,6 +101,7 @@ STATIC_LINES = (
     HOLD_CHECK_IN,
     SCAFFOLD,
     MIC_SILENT,
+    AWAY,
     FEEDBACK,
 )
 
@@ -538,6 +543,14 @@ class InterviewDirector:
             kind="repeat",
             question_id=question.id,
         )
+
+    def away(self) -> Line | None:
+        """The candidate's page says they left the window, full screen, the screen share or the
+        camera (decisions.md D72): pause like a hold, without nudges, until they're back."""
+        if self.finished:
+            return None
+        self.on_hold = True
+        return Line(text=AWAY, kind="prompt", question_id=self.current_question_id)
 
     def mic_silent(self) -> Line | None:
         if self.finished:

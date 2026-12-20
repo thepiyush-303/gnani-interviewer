@@ -16,6 +16,11 @@ export function SettingsTab() {
     { key: "warmup", label: "Warm-up chat", hint: `An easy opening exchange (${formatSeconds(seg.warmup_s)}), not scored.` },
     { key: "practice_question", label: "Practice question", hint: "A short unscored question so the candidate gets used to the voice interviewer." },
     { key: "candidate_qa", label: "Candidate questions at the end", hint: `Time for the candidate to ask about the role (${formatSeconds(seg.candidate_qa_s)}).` },
+    {
+      key: "proctoring",
+      label: "Proctoring: camera, entire screen and full screen",
+      hint: "Records the camera and screen, pauses when the candidate leaves the window, and notes looking away or reading. Notes for a person to check; they never change a score. Needs Chrome or Edge.",
+    },
   ] as const;
 
   return (

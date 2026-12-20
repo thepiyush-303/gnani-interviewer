@@ -82,10 +82,13 @@ _ITEM_SECTIONS = ("competencies", "questions", "screening")
 def canonical_plan(plan: InterviewPlan) -> dict[str, Any]:
     """The plan as JSON-compatible data, with every default filled in.
 
-    An empty ``ai`` field (added in Phase 1b) is left out, so plans published
-    before it existed keep the same fingerprint.
+    An empty ``ai`` field (added in Phase 1b) and ``settings.proctoring`` at its default
+    (added for the demo track, D71) are left out, so plans published before they existed
+    keep the same fingerprint.
     """
     data = plan.model_dump(mode="json")
+    if data["settings"].get("proctoring") is True:
+        data["settings"].pop("proctoring")
     for section in _ITEM_SECTIONS:
         for item in data[section]:
             if item.get("ai") is None:

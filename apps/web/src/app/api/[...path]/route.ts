@@ -14,7 +14,7 @@ import { SESSION_COOKIES } from "@/lib/session-cookie";
  * request forgery), the content type and the browser's address.
  */
 
-const REQUEST_HEADERS = ["accept", "content-type", "origin", "user-agent"];
+const REQUEST_HEADERS = ["accept", "content-type", "origin", "user-agent", "x-candidate-token"];
 const RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after", "x-recording-failed-pieces"];
 const SEGMENT = /^[A-Za-z0-9._~-]+$/;
 

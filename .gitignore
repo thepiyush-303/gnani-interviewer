@@ -39,3 +39,6 @@ tools/
 
 # Encrypted interview recordings (Phase 3b)
 var/
+
+# Face model and runtime for the attention checks (make vision-model)
+apps/web/public/mediapipe/

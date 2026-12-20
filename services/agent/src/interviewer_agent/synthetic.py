@@ -310,9 +310,9 @@ async def set_up(
     r.raise_for_status()
     interview = r.json()
     # These scenarios check Phase 4's turn-taking with timings fixed in advance, so the warm-up
-    # and follow-up questions (Phase 5a) are off; the director has its own unit tests.
+    # and follow-up questions (Phase 5a) are off, and so is proctoring (no camera here).
     plan = interview["draft_plan"]
-    plan["settings"] |= {"warmup": False, "max_probes": 0}
+    plan["settings"] |= {"warmup": False, "max_probes": 0, "proctoring": False}
     r = await admin.put(
         f"/v1/interviews/{interview['id']}/draft",
         json={"revision": interview["draft_revision"], "plan": plan},

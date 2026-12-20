@@ -18,7 +18,8 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import Path as Path_
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -66,8 +67,18 @@ from interviewer_api.models import (
     Consent,
     Interview,
     InterviewSession,
+    MediaChunk,
     NoticeVersion,
+    SessionEvent,
     User,
+)
+from interviewer_api.recordings import (
+    MAX_MEDIA_CHUNK_BYTES,
+    RecordingStore,
+    media_field,
+    media_key,
+    recording_store,
+    sha256_hex,
 )
 from interviewer_api.routes.auth import EMAIL_PATTERN
 from interviewer_api.routes.interviews import ERRORS
@@ -82,12 +93,14 @@ from interviewer_api.voice_ops import (
 )
 from interviewer_common.consent.profiles import ConsentItemKey, get_profile
 from interviewer_common.crypto import normalise_email
+from interviewer_common.integrity import ProctorEventType
 from interviewer_common.voice import DispatchMetadata, candidate_identity, room_name
 
 router = APIRouter(tags=["candidate"], dependencies=[Depends(require_trusted_origin)])
 
 Settings = Annotated[ApiSettings, Depends(get_settings)]
 Sessions = Annotated[SessionMaker, Depends(get_sessions)]
+Store = Annotated[RecordingStore, Depends(recording_store)]
 
 Step = Literal["notice", "preflight", "ready", "started", "finished", "blocked"]
 SessionStatus = Literal[
@@ -156,6 +169,8 @@ class CandidateView(BaseModel):
     preflight_at: dt.datetime | None = None
     requests: list[CandidateRequestOut] = []
     session: SessionOut | None = None
+    proctoring: bool = False
+    """Camera, entire-screen sharing and full screen are required (decisions.md D71)."""
 
 
 class ConsentRequest(TokenRequest):
@@ -177,6 +192,20 @@ class NetworkResult(BaseModel):
     samples: int = Field(ge=1, le=100)
 
 
+class ProctorCheck(BaseModel):
+    """The proctoring part of the device check (decisions.md D71, D75)."""
+
+    camera_ok: bool
+    screen_ok: bool
+    """The candidate shared their entire screen (not a window or a tab)."""
+    display_surface: str | None = Field(default=None, max_length=20)
+    extended_display: bool | None = None
+    calibrated: bool = False
+    """The attention check learned where this candidate looks at the screen."""
+    agreed: bool
+    """Agreed to camera and screen recording and the attention checks."""
+
+
 class PreflightRequest(TokenRequest):
     browser_ok: bool
     mic_ok: bool
@@ -184,6 +213,22 @@ class PreflightRequest(TokenRequest):
     network: NetworkResult
     headphones: bool | None = None
     prefs: CandidatePrefs = CandidatePrefs()
+    proctoring: ProctorCheck | None = None
+
+
+class ProctorEventIn(BaseModel):
+    type: ProctorEventType
+    clock_ms: int | None = Field(default=None, ge=0, le=6 * 3600 * 1000)
+    """When it started, on the interview clock."""
+    payload: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+
+
+class ProctorEventsRequest(TokenRequest):
+    events: list[ProctorEventIn] = Field(min_length=1, max_length=50)
+
+
+class OkOut(BaseModel):
+    ok: bool = True
 
 
 class StartOut(BaseModel):
@@ -380,6 +425,7 @@ async def _view(ctx: _Ctx) -> CandidateView:
         session=_session_out(last)
         if last is not None and step in ("started", "finished")
         else None,
+        proctoring=facts.proctoring,
     )
 
 
@@ -603,6 +649,15 @@ async def save_preflight(
             raise api_error(
                 422, "preflight_failed", "Every check needs to pass before you continue."
             )
+        check = body.proctoring
+        if ctx.facts.proctoring and (
+            check is None or not (check.camera_ok and check.screen_ok and check.agreed)
+        ):
+            raise api_error(
+                422,
+                "proctoring_required",
+                "This interview needs your camera, your entire screen shared, and your agreement.",
+            )
         ctx.invite.preflight = body.model_dump(mode="json", exclude={"token", "prefs"})
         ctx.invite.prefs = body.prefs.model_dump()
         ctx.invite.preflight_at = ctx.now
@@ -612,6 +667,7 @@ async def save_preflight(
             "candidate.preflight_passed",
             rtt_ms=round(body.network.rtt_ms),
             jitter_ms=round(body.network.jitter_ms),
+            proctoring=check.model_dump() if check else None,
         )
         return await _view(ctx)
 
@@ -722,6 +778,108 @@ async def join(
             identity=identity,
             token=livekit.room_pass(room=room, identity=identity, name=name or "Candidate"),
         )
+
+
+# ---------------------------------------------------------------- proctoring (D71-D74)
+
+
+async def _proctored_attempt(ctx: _Ctx) -> InterviewSession:
+    """The attempt in progress, when this interview is proctored and the candidate agreed."""
+    _refuse_if_blocked(await _blocked(ctx))
+    last = await latest_session(ctx.session, ctx.invite.id)
+    if last is None or not can_resume(last, ctx.invite, ctx.now):
+        raise api_error(409, "not_started", "The interview isn't running.")
+    agreed = ((ctx.invite.preflight or {}).get("proctoring") or {}).get("agreed") is True
+    if ctx.facts is None or not ctx.facts.proctoring or not agreed:
+        raise api_error(409, "not_proctored", "This interview doesn't use the camera or screen.")
+    return last
+
+
+@router.post("/v1/candidate/proctor/events", response_model=OkOut, responses=ERRORS)
+async def add_proctor_events(
+    body: ProctorEventsRequest, request: Request, sessions: Sessions
+) -> OkOut:
+    """What the candidate's page noticed: leaving the window, the camera, eye movement.
+
+    Notes for a person to check, never a score (D71). Shown only to people who may see the
+    transcript.
+    """
+    invite_id, org_id = await _locate(sessions, body.token)
+    async with tenant_session(sessions, org_id) as s:
+        ctx = await _load(request, s, invite_id)
+        attempt = await _proctored_attempt(ctx)
+        for event in body.events:
+            s.add(
+                SessionEvent(
+                    org_id=org_id,
+                    session_id=attempt.id,
+                    type=event.type,
+                    payload=event.payload,
+                    clock_ms=event.clock_ms,
+                )
+            )
+        return OkOut()
+
+
+@router.put("/v1/candidate/media/{kind}/{take}/{seq}", response_model=OkOut, responses=ERRORS)
+async def put_media_chunk(
+    kind: Literal["camera", "screen"],
+    take: Annotated[int, Path_(ge=0, le=999_999_999)],
+    seq: Annotated[int, Path_(ge=0, le=99_999)],
+    sha256: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    request: Request,
+    sessions: Sessions,
+    store: Store,
+    x_candidate_token: Annotated[str, Header(min_length=10, max_length=200)],
+) -> OkOut:
+    """A few seconds of the camera or the screen, as recorded by the browser (D74).
+
+    ``take`` is the interview clock (ms) when this recorder started; ``seq`` counts its
+    chunks. Checked against its SHA-256, encrypted with the company's key and stored.
+    Sending the same chunk again changes nothing.
+    """
+    declared = request.headers.get("content-length")
+    if declared is not None and int(declared) > MAX_MEDIA_CHUNK_BYTES:
+        raise api_error(413, "chunk_too_large", "Video chunk is too large.")
+    data = await request.body()
+    if not data or len(data) > MAX_MEDIA_CHUNK_BYTES:
+        raise api_error(413, "chunk_too_large", "Video chunk is empty or too large.")
+    if sha256_hex(data) != sha256:
+        raise api_error(422, "chunk_corrupt", "Video chunk doesn't match its fingerprint.")
+    invite_id, org_id = await _locate(sessions, x_candidate_token)
+    async with tenant_session(sessions, org_id) as s:
+        ctx = await _load(request, s, invite_id)
+        attempt = await _proctored_attempt(ctx)
+        existing = await s.scalar(
+            select(MediaChunk).where(
+                MediaChunk.session_id == attempt.id,
+                MediaChunk.kind == kind,
+                MediaChunk.take == take,
+                MediaChunk.seq == seq,
+            )
+        )
+        if existing is not None:
+            if existing.sha256 != sha256:
+                raise api_error(409, "chunk_conflict", "A different chunk has this number.")
+            return OkOut()
+        cipher = await org_cipher(s, ctx.settings, org_id)
+        key = media_key(org_id, attempt.id, kind, take, seq)
+        await store.put(
+            key, cipher.encrypt_bytes(data, field=media_field(attempt.id, kind, take, seq))
+        )
+        s.add(
+            MediaChunk(
+                org_id=org_id,
+                session_id=attempt.id,
+                kind=kind,
+                take=take,
+                seq=seq,
+                sha256=sha256,
+                size_bytes=len(data),
+                storage_key=key,
+            )
+        )
+        return OkOut()
 
 
 # ---------------------------------------------------------------- the public link (D37, D39)

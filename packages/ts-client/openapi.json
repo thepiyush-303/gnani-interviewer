@@ -3253,6 +3253,198 @@
         }
       }
     },
+    "/v1/candidate/proctor/events": {
+      "post": {
+        "tags": [
+          "candidate"
+        ],
+        "summary": "Add Proctor Events",
+        "description": "What the candidate's page noticed: leaving the window, the camera, eye movement.\n\nNotes for a person to check, never a score (D71). Shown only to people who may see the\ntranscript.",
+        "operationId": "add_proctor_events_v1_candidate_proctor_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProctorEventsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/candidate/media/{kind}/{take}/{seq}": {
+      "put": {
+        "tags": [
+          "candidate"
+        ],
+        "summary": "Put Media Chunk",
+        "description": "A few seconds of the camera or the screen, as recorded by the browser (D74).\n\n``take`` is the interview clock (ms) when this recorder started; ``seq`` counts its\nchunks. Checked against its SHA-256, encrypted with the company's key and stored.\nSending the same chunk again changes nothing.",
+        "operationId": "put_media_chunk_v1_candidate_media__kind___take___seq__put",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "camera",
+                "screen"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "take",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 0,
+              "title": "Take"
+            }
+          },
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 99999,
+              "minimum": 0,
+              "title": "Seq"
+            }
+          },
+          {
+            "name": "sha256",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256"
+            }
+          },
+          {
+            "name": "x-candidate-token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 10,
+              "maxLength": 200,
+              "title": "X-Candidate-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/interview": {
       "post": {
         "tags": [
@@ -3546,6 +3738,111 @@
             "description": "Successful Response",
             "content": {
               "audio/webm": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "410": {
+            "description": "Gone"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/media/{kind}/{take}": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get Media",
+        "description": "One camera or screen video, joined from its chunks (decisions.md D74). Audited.",
+        "operationId": "get_media_v1_interviews__interview_id__sessions__session_id__media__kind___take__get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "camera",
+                "screen"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "take",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Take"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "video/webm": {}
             }
           },
           "404": {
@@ -5004,6 +5301,11 @@
                 "type": "null"
               }
             ]
+          },
+          "proctoring": {
+            "type": "boolean",
+            "title": "Proctoring",
+            "default": false
           }
         },
         "type": "object",
@@ -5844,6 +6146,11 @@
           "candidate_qa": {
             "type": "boolean",
             "title": "Candidate Qa",
+            "default": true
+          },
+          "proctoring": {
+            "type": "boolean",
+            "title": "Proctoring",
             "default": true
           }
         },
@@ -6785,6 +7092,39 @@
         ],
         "title": "MeOut"
       },
+      "MediaTakeOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "camera",
+              "screen"
+            ],
+            "title": "Kind"
+          },
+          "take": {
+            "type": "integer",
+            "title": "Take"
+          },
+          "chunks": {
+            "type": "integer",
+            "title": "Chunks"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "take",
+          "chunks",
+          "size_bytes"
+        ],
+        "title": "MediaTakeOut",
+        "description": "One run of the browser's camera or screen recorder (decisions.md D74)."
+      },
       "MemberOut": {
         "properties": {
           "user_id": {
@@ -6944,6 +7284,17 @@
           "items"
         ],
         "title": "NoticeOut"
+      },
+      "OkOut": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "OkOut"
       },
       "OrgMembershipOut": {
         "properties": {
@@ -7221,6 +7572,16 @@
               "slower_speech": false,
               "extra_thinking_time": false
             }
+          },
+          "proctoring": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProctorCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7266,6 +7627,143 @@
           "scaffold"
         ],
         "title": "ProbeType"
+      },
+      "ProctorCheck": {
+        "properties": {
+          "camera_ok": {
+            "type": "boolean",
+            "title": "Camera Ok"
+          },
+          "screen_ok": {
+            "type": "boolean",
+            "title": "Screen Ok"
+          },
+          "display_surface": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Surface"
+          },
+          "extended_display": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extended Display"
+          },
+          "calibrated": {
+            "type": "boolean",
+            "title": "Calibrated",
+            "default": false
+          },
+          "agreed": {
+            "type": "boolean",
+            "title": "Agreed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_ok",
+          "screen_ok",
+          "agreed"
+        ],
+        "title": "ProctorCheck",
+        "description": "The proctoring part of the device check (decisions.md D71, D75)."
+      },
+      "ProctorEventIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "proctor_setup",
+              "focus_lost",
+              "fullscreen_exit",
+              "screen_share_stopped",
+              "camera_off",
+              "face_missing",
+              "multiple_faces",
+              "looking_away",
+              "possible_reading"
+            ],
+            "title": "Type"
+          },
+          "clock_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 21600000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Ms"
+          },
+          "payload": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ProctorEventIn"
+      },
+      "ProctorEventsRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ProctorEventIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "events"
+        ],
+        "title": "ProctorEventsRequest"
       },
       "PublicInterviewOut": {
         "properties": {
@@ -8374,6 +8872,13 @@
           "recording": {
             "$ref": "#/components/schemas/RecordingOut"
           },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/MediaTakeOut"
+            },
+            "type": "array",
+            "title": "Media"
+          },
           "health": {
             "$ref": "#/components/schemas/HealthOut"
           }
@@ -8401,6 +8906,7 @@
           "transcript",
           "transcript_deleted_at",
           "recording",
+          "media",
           "health"
         ],
         "title": "SessionDetail"

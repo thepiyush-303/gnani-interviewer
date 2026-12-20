@@ -1025,6 +1025,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidate/proctor/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Proctor Events
+         * @description What the candidate's page noticed: leaving the window, the camera, eye movement.
+         *
+         *     Notes for a person to check, never a score (D71). Shown only to people who may see the
+         *     transcript.
+         */
+        post: operations["add_proctor_events_v1_candidate_proctor_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/candidate/media/{kind}/{take}/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Media Chunk
+         * @description A few seconds of the camera or the screen, as recorded by the browser (D74).
+         *
+         *     ``take`` is the interview clock (ms) when this recorder started; ``seq`` counts its
+         *     chunks. Checked against its SHA-256, encrypted with the company's key and stored.
+         *     Sending the same chunk again changes nothing.
+         */
+        put: operations["put_media_chunk_v1_candidate_media__kind___take___seq__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/interview": {
         parameters: {
             query?: never;
@@ -1108,6 +1155,26 @@ export interface paths {
          * @description The whole recording as one WebM/Opus file (two channels: candidate left, AI right).
          */
         get: operations["get_recording_v1_interviews__interview_id__sessions__session_id__recording_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interviews/{interview_id}/sessions/{session_id}/media/{kind}/{take}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Media
+         * @description One camera or screen video, joined from its chunks (decisions.md D74). Audited.
+         */
+        get: operations["get_media_v1_interviews__interview_id__sessions__session_id__media__kind___take__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1647,6 +1714,11 @@ export interface components {
              */
             requests: components["schemas"]["CandidateRequestOut"][];
             session?: components["schemas"]["SessionOut"] | null;
+            /**
+             * Proctoring
+             * @default false
+             */
+            proctoring: boolean;
         };
         /** CandidatesOut */
         CandidatesOut: {
@@ -1944,6 +2016,11 @@ export interface components {
              * @default true
              */
             candidate_qa: boolean;
+            /**
+             * Proctoring
+             * @default true
+             */
+            proctoring: boolean;
         };
         /** InterviewSummary */
         InterviewSummary: {
@@ -2282,6 +2359,23 @@ export interface components {
             /** Is Demo */
             is_demo: boolean;
         };
+        /**
+         * MediaTakeOut
+         * @description One run of the browser's camera or screen recorder (decisions.md D74).
+         */
+        MediaTakeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "camera" | "screen";
+            /** Take */
+            take: number;
+            /** Chunks */
+            chunks: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** MemberOut */
         MemberOut: {
             /**
@@ -2345,6 +2439,14 @@ export interface components {
             draft: boolean;
             /** Items */
             items: components["schemas"]["NoticeItemOut"][];
+        };
+        /** OkOut */
+        OkOut: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
         };
         /** OrgMembershipOut */
         OrgMembershipOut: {
@@ -2473,6 +2575,7 @@ export interface components {
              *     }
              */
             prefs: components["schemas"]["CandidatePrefs"];
+            proctoring?: components["schemas"]["ProctorCheck"] | null;
         };
         /** Probe */
         Probe: {
@@ -2485,6 +2588,48 @@ export interface components {
          * @enum {string}
          */
         ProbeType: "ownership" | "specificity" | "outcome" | "reasoning" | "trade_off" | "follow_through" | "clarify" | "scaffold";
+        /**
+         * ProctorCheck
+         * @description The proctoring part of the device check (decisions.md D71, D75).
+         */
+        ProctorCheck: {
+            /** Camera Ok */
+            camera_ok: boolean;
+            /** Screen Ok */
+            screen_ok: boolean;
+            /** Display Surface */
+            display_surface?: string | null;
+            /** Extended Display */
+            extended_display?: boolean | null;
+            /**
+             * Calibrated
+             * @default false
+             */
+            calibrated: boolean;
+            /** Agreed */
+            agreed: boolean;
+        };
+        /** ProctorEventIn */
+        ProctorEventIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "proctor_setup" | "focus_lost" | "fullscreen_exit" | "screen_share_stopped" | "camera_off" | "face_missing" | "multiple_faces" | "looking_away" | "possible_reading";
+            /** Clock Ms */
+            clock_ms?: number | null;
+            /** Payload */
+            payload?: {
+                [key: string]: string | number | boolean | null;
+            };
+        };
+        /** ProctorEventsRequest */
+        ProctorEventsRequest: {
+            /** Token */
+            token: string;
+            /** Events */
+            events: components["schemas"]["ProctorEventIn"][];
+        };
         /** PublicInterviewOut */
         PublicInterviewOut: {
             /** Open */
@@ -2914,6 +3059,8 @@ export interface components {
             /** Transcript Deleted At */
             transcript_deleted_at: string | null;
             recording: components["schemas"]["RecordingOut"];
+            /** Media */
+            media: components["schemas"]["MediaTakeOut"][];
             health: components["schemas"]["HealthOut"];
         };
         /** SessionOut */
@@ -5666,6 +5813,130 @@ export interface operations {
             };
         };
     };
+    add_proctor_events_v1_candidate_proctor_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProctorEventsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_media_chunk_v1_candidate_media__kind___take___seq__put: {
+        parameters: {
+            query: {
+                sha256: string;
+            };
+            header: {
+                "x-candidate-token": string;
+            };
+            path: {
+                kind: "camera" | "screen";
+                take: number;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     public_interview_v1_public_interview_post: {
         parameters: {
             query?: never;
@@ -5869,6 +6140,74 @@ export interface operations {
                 };
                 content: {
                     "audio/webm": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_media_v1_interviews__interview_id__sessions__session_id__media__kind___take__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interview_id: string;
+                session_id: string;
+                kind: "camera" | "screen";
+                take: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/webm": unknown;
                 };
             };
             /** @description Not Found */

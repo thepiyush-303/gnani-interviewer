@@ -354,3 +354,38 @@ async def test_the_worker_reports_follow_ups_flags_and_skips() -> None:
     with pytest.raises(StopResponse):  # "How am I doing?" is a pre-made line
         run.on_candidate_turn(candidate("How am I doing?"))
     await asyncio.sleep(0)
+
+
+# ---------------------------------------------------------------- leaving the window (D72)
+
+
+def test_away_pauses_like_a_hold_and_back_asks_the_question_again() -> None:
+    d = started(InterviewDirector(script()))
+    line = d.away()
+    assert line is not None and "left the interview window" in line.text
+    assert d.on_hold and d.silence(1, 30) is None  # no nudges while away
+    back = d.resume()
+    assert back is not None and back.text.endswith("Question 1?")
+    assert not d.on_hold
+
+
+async def test_the_worker_pauses_when_the_candidate_leaves_and_resumes_on_return() -> None:
+    run, api = make_run(script())
+    run.candidate = "cand"
+    run.director.on_candidate_turn("Yes.", 1)
+    said: list[str] = []
+    run.say = lambda line, **kw: said.append(line.text)  # type: ignore[method-assign]
+
+    def rpc(payload: str) -> SimpleNamespace:
+        return SimpleNamespace(caller_identity="cand", method="interview.away", payload=payload)
+
+    await run.on_rpc(rpc("away"))  # type: ignore[arg-type]
+    await run.on_rpc(rpc("away"))  # a second report while away changes nothing
+    assert run.director.on_hold and len(said) == 1
+    await run.on_rpc(rpc("back"))  # type: ignore[arg-type]
+    assert not run.director.on_hold and said[-1].endswith("Question 1?")
+    holds = [e for e in api.events if e.type in ("hold_started", "hold_ended")]  # type: ignore[attr-defined]
+    assert [(e.type, e.payload["by"]) for e in holds] == [  # type: ignore[attr-defined]
+        ("hold_started", "proctor"),
+        ("hold_ended", "proctor"),
+    ]

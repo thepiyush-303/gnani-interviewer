@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Downloaded face model runtime (make vision-model), not our code.
+    "public/mediapipe/**",
   ]),
 ]);
 

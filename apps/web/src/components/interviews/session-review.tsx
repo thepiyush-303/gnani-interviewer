@@ -15,6 +15,8 @@ import { ApiError, api, call, errorMessage } from "@/lib/client";
 import { END_REASON_LABEL, SESSION_STATUS_LABEL, formatClock, formatDate } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
+import { VideoPanel, type VideoHandle } from "./review/video-panel";
+
 const STATUS_VARIANT: Record<SessionDetail["status"], "success" | "warning" | "outline" | "secondary"> = {
   created: "outline",
   live: "secondary",
@@ -56,13 +58,19 @@ function Review({ detail }: { detail: SessionDetail }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [now, setNow] = useState<number | null>(null);
   const [audioReady, setAudioReady] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const videos = useRef<VideoHandle | null>(null);
   const base = `/app/interviews/${detail.interview_id}`;
 
+  // The audio leads when it's loaded, and the videos follow it; otherwise the videos jump.
   const seek = useCallback((ms: number) => {
     const el = audio.current;
-    if (!el) return;
-    el.currentTime = ms / 1000;
-    void el.play();
+    if (el) {
+      el.currentTime = ms / 1000;
+      void el.play();
+      return;
+    }
+    videos.current?.seek(ms);
   }, []);
 
   return (
@@ -89,7 +97,8 @@ function Review({ detail }: { detail: SessionDetail }) {
             onReady={() => setAudioReady(true)}
             onTime={(ms) => setNow(ms)}
           />
-          <Transcript detail={detail} now={now} canSeek={audioReady} onSeek={seek} />
+          <VideoPanel ref={videos} detail={detail} audio={audio} nowMs={now} onReady={() => setVideoReady(true)} />
+          <Transcript detail={detail} now={now} canSeek={audioReady || videoReady} onSeek={seek} />
           <IntegrityNotes health={detail.health} />
         </>
       ) : (
