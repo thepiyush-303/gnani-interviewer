@@ -1001,6 +1001,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidate/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join
+         * @description A pass into the voice room of the started attempt (Phase 3a, decisions.md Q19).
+         *
+         *     The first join opens the room and asks LiveKit for one interviewer (explicit
+         *     dispatch); a join that comes back before the interviewer arrived asks again only
+         *     after a grace period. At most ``VOICE_MAX_LIVE`` interviews run at once.
+         */
+        post: operations["join_v1_candidate_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/interview": {
         parameters: {
             query?: never;
@@ -1493,7 +1517,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "notice" | "preflight" | "ready" | "started" | "blocked";
+            step: "notice" | "preflight" | "ready" | "started" | "finished" | "blocked";
             /** Blocked */
             blocked?: ("unknown" | "revoked" | "expired" | "closed" | "used" | "under_18") | null;
             /** Company */
@@ -1946,6 +1970,21 @@ export interface components {
          * @enum {string}
          */
         JdTermCategory: "age" | "gender" | "language_origin" | "disability_health" | "family_status" | "appearance" | "personality";
+        /**
+         * JoinOut
+         * @description A short-lived pass into the interview's voice room (Phase 3a, decisions.md Q19).
+         */
+        JoinOut: {
+            session: components["schemas"]["SessionOut"];
+            /** Url */
+            url: string;
+            /** Room */
+            room: string;
+            /** Identity */
+            identity: string;
+            /** Token */
+            token: string;
+        };
         /**
          * LevelBand
          * @description Rubric anchors are written per band, not per level.
@@ -2692,6 +2731,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "live" | "completed" | "ended_by_candidate" | "interrupted" | "failed";
+            /** Ended At */
+            ended_at?: string | null;
         };
         /**
          * Severity
@@ -5279,6 +5325,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StartOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_v1_candidate_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinOut"];
                 };
             };
             /** @description Not Found */

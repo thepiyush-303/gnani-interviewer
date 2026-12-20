@@ -1,10 +1,10 @@
 "use client";
 
-import { Clock, Mic, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, Mic, ShieldCheck, Sparkles } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import type { CandidateView } from "@interviewer/ts-client";
+import type { CandidateSession, CandidateView } from "@interviewer/ts-client";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { ApiError, api, call, errorMessage } from "@/lib/client";
 import { REQUEST_KIND_LABEL, formatDate } from "@/lib/labels";
 
 import { CandidateShell, NoticeText } from "./candidate-shell";
+import { InterviewRoom } from "./interview-room";
 import { Preflight } from "./preflight";
 import { RequestDialog } from "./request-dialog";
 
@@ -36,11 +37,30 @@ export function CandidateFlow() {
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [sent, setSent] = useState(false);
+  const [lost, setLost] = useState(false);
 
   useEffect(() => {
     call(api.POST("/v1/candidate/open", { body: { token } })).then(setView, (e) =>
       setError(e instanceof ApiError && (e.code === "link_unknown" || e.status === 422) ? BLOCKED.unknown.title : errorMessage(e)),
     );
+  }, [token]);
+
+  // The room closed. The worker records the outcome a moment later, so ask a few times.
+  const afterRoom = useCallback(async () => {
+    for (let i = 0; i < 12; i++) {
+      await new Promise((resolve) => setTimeout(resolve, i === 0 ? 1000 : 2500));
+      try {
+        const next = await call(api.POST("/v1/candidate/open", { body: { token } }));
+        if (next.step !== "started" || next.session?.status !== "live") {
+          setView(next);
+          setLost(false);
+          return;
+        }
+      } catch {
+        // keep trying
+      }
+    }
+    setLost(true);
   }, [token]);
 
   if (error) {
@@ -68,7 +88,7 @@ export function CandidateFlow() {
     setView(next);
     window.scrollTo({ top: 0 });
   };
-  const askLink = view.step !== "blocked" && view.step !== "started" && (
+  const askLink = view.step !== "blocked" && view.step !== "started" && view.step !== "finished" && (
     <p className="text-sm text-muted-foreground">
       Prefer another format, or need changes such as extra time?{" "}
       <button type="button" className="font-medium text-signal underline-offset-4 hover:underline" onClick={() => setAsking(true)}>
@@ -105,7 +125,7 @@ export function CandidateFlow() {
               <Mic className="size-4" /> By voice, in your browser
             </span>
           </div>
-          {view.expires_at && view.step !== "started" && (
+          {view.expires_at && view.step !== "started" && view.step !== "finished" && (
             <p className="text-xs text-muted-foreground">This link works until {formatDate(view.expires_at)}.</p>
           )}
         </section>
@@ -132,7 +152,19 @@ export function CandidateFlow() {
         </>
       )}
       {view.step === "ready" && <ReadyStep token={token} view={view} onChange={update} askLink={askLink} />}
-      {view.step === "started" && <StartedStep view={view} />}
+      {view.step === "started" && !lost && <InterviewRoom token={token} view={view} onLeft={() => void afterRoom()} />}
+      {view.step === "started" && lost && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-heading">The connection to the interview was lost</CardTitle>
+            <CardDescription>
+              We&apos;re still waiting to hear how the interview ended. Reload this page in a minute to see where things
+              stand.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+      {view.step === "finished" && view.session && <FinishedStep session={view.session} company={company} />}
 
       {view.company && (
         <RequestDialog
@@ -310,7 +342,8 @@ function ReadyStep({
         <CardHeader>
           <CardTitle className="text-heading">You&apos;re ready</CardTitle>
           <CardDescription>
-            Your device checks passed. When you start, the AI introduces itself and reminds you that the interview is recorded.
+            Your device checks passed. When you start, the AI interviewer introduces itself and explains how your answers are
+            used.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -318,8 +351,8 @@ function ReadyStep({
             <li>About {view.duration_min} minutes. Give yourself a few more, without interruptions.</li>
             <li>Skills assessed: {view.skills.join(", ")}.</li>
             <li>
-              {view.attempts_left === 1 ? "You have one attempt." : `You have ${view.attempts_left} attempts.`} If your
-              connection drops, you can come back to this link.
+              {view.attempts_left === 1 ? "You have one attempt." : `You have ${view.attempts_left} attempts.`} Leaving
+              the page or losing the connection ends the attempt you&apos;re on.
             </li>
           </ul>
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -335,20 +368,34 @@ function ReadyStep({
   );
 }
 
-function StartedStep({ view }: { view: CandidateView }) {
+const FINISHED: Record<CandidateSession["status"], { title: string; body: string }> = {
+  completed: { title: "Thank you, the interview is finished", body: "Your answers have been saved." },
+  ended_by_candidate: { title: "You ended the interview", body: "Your answers up to that point have been saved." },
+  interrupted: {
+    title: "The interview was interrupted",
+    body: "The connection ended before the interview was finished. Your answers up to that point have been saved.",
+  },
+  failed: {
+    title: "Something went wrong on our side",
+    body: "The interview stopped because of a problem with our service. This isn't your fault.",
+  },
+  created: { title: "Your interview is finished", body: "Your answers have been saved." },
+  live: { title: "Your interview is finished", body: "Your answers have been saved." },
+};
+
+function FinishedStep({ session, company }: { session: CandidateSession; company: string }) {
+  const text = FINISHED[session.status];
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-heading">Your interview is set up</CardTitle>
-        <CardDescription>
-          Attempt {view.session?.attempt_no ?? 1}, set up {view.session ? formatDate(view.session.created_at) : ""}.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2 text-heading">
+          <CheckCircle2 className="size-6 text-success" /> {text.title}
+        </CardTitle>
+        <CardDescription>{text.body}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <p className="text-sm text-subtle">
-          The voice interview room isn&apos;t available in this version yet, so this test stops here. Your consent and device
-          checks are saved.
-        </p>
+      <CardContent className="flex flex-col gap-2 text-sm text-subtle">
+        <p>{company} will contact you about the next steps. You can close this page.</p>
+        {session.ended_at && <p className="text-xs text-muted-foreground">Ended {formatDate(session.ended_at)}.</p>}
       </CardContent>
     </Card>
   );

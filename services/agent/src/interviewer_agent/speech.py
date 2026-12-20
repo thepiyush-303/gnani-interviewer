@@ -1,0 +1,65 @@
+"""Which speech services the interviewer uses: Gnani (D47) or the stand-in (D48)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from livekit.agents import stt, tts
+from livekit.plugins import gnani
+
+from interviewer_agent.fake_speech import StandInSTT, StandInTTS
+from interviewer_agent.settings import GNANI_STT_MODEL, GNANI_TTS_MODEL, AgentSettings
+from interviewer_common.voice import InterviewScript, SpeechSetup
+
+SLOWER_SPEED = 0.85
+"""The candidate's "slower AI speech" setting (Q19 technical note). timbre-v3.0 accepts
+0.8 to 1.2."""
+TTS_SAMPLE_RATE = 24_000  # idea.md §6.4
+
+
+def describe(settings: AgentSettings, language: str = "en-IN") -> SpeechSetup:
+    mode = settings.resolved_speech_mode
+    if mode == "gnani":
+        return SpeechSetup(
+            mode="gnani",
+            stt_model=GNANI_STT_MODEL,
+            tts_model=GNANI_TTS_MODEL,
+            voice=settings.voice,
+            language=language,
+        )
+    return SpeechSetup(
+        mode="fake", stt_model="stand-in", tts_model="stand-in", voice="stand-in", language=language
+    )
+
+
+@dataclass
+class Speech:
+    stt: stt.STT[Any]
+    tts: tts.TTS[Any]
+
+
+def build(settings: AgentSettings, script: InterviewScript) -> Speech:
+    if settings.resolved_speech_mode == "fake":
+        return Speech(stt=StandInSTT(script.language), tts=StandInTTS())
+    key = settings.gnani_api_key.get_secret_value() if settings.gnani_api_key else None
+    return Speech(
+        stt=gnani.STT(
+            api_key=key,
+            model=GNANI_STT_MODEL,
+            language=script.language,
+            keyterms=script.keyterms or None,
+            topic=f"A job interview for the {script.role} role.",
+        ),
+        tts=gnani.TTS(
+            api_key=key,
+            model=GNANI_TTS_MODEL,
+            voice=settings.voice,
+            language=script.language,
+            speed=SLOWER_SPEED if script.prefs.slower_speech else None,
+            sample_rate=TTS_SAMPLE_RATE,
+            encoding="linear_pcm",
+            container="raw",
+            synthesize_method="websocket",
+        ),
+    )

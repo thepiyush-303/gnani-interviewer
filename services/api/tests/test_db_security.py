@@ -45,6 +45,39 @@ def seed_org(conn: psycopg.Connection, label: str) -> uuid.UUID:
     conn.execute(
         "UPDATE interviews SET public_slug = %s WHERE id = %s", (f"slug-{org.hex}", interview[0])
     )
+    # A live interview attempt with a transcript line, a turn and an event (migration 0005).
+    version = conn.execute(
+        "INSERT INTO interview_versions (org_id, interview_id, version_no, plan, "
+        "plan_schema_version, plan_sha256) VALUES (%s, %s, 99, '{}'::jsonb, 1, %s) RETURNING id",
+        (org, interview[0], org.hex),
+    ).fetchone()
+    grant = conn.execute(
+        "INSERT INTO consents (org_id, candidate_id, invite_id, kind, notice_version_id, items, "
+        "method, locale) SELECT %s, %s, %s, 'grant', id, '[]'::jsonb, 'checkbox', 'en-IN' "
+        "FROM notice_versions LIMIT 1 RETURNING id",
+        (org, candidate[0], invite[0]),
+    ).fetchone()
+    assert version is not None and grant is not None
+    attempt = conn.execute(
+        "INSERT INTO interview_sessions (org_id, invite_id, interview_version_id, consent_id, "
+        "attempt_no, status, agent_seen_at) VALUES (%s, %s, %s, %s, 1, 'live', now()) "
+        "RETURNING id",
+        (org, invite[0], version[0], grant[0]),
+    ).fetchone()
+    assert attempt is not None
+    conn.execute(
+        "INSERT INTO session_utterances (org_id, session_id, seq, speaker, kind, text_enc) "
+        "VALUES (%s, %s, 0, 'agent', 'intro', %s)",
+        (org, attempt[0], b"\x01enc"),
+    )
+    conn.execute(
+        "INSERT INTO session_turns (org_id, session_id, turn_no) VALUES (%s, %s, 0)",
+        (org, attempt[0]),
+    )
+    conn.execute(
+        "INSERT INTO session_events (org_id, session_id, type) VALUES (%s, %s, 'agent_joined')",
+        (org, attempt[0]),
+    )
     conn.execute(
         "INSERT INTO audit_logs (org_id, actor_type, action) VALUES (%s, 'system', 'seeded')",
         (org,),
@@ -72,6 +105,10 @@ TENANT_SELECTS = {
     "ai_runs": "SELECT org_id FROM ai_runs WHERE org_id = ANY(%s)",
     "candidate_invites": "SELECT org_id FROM candidate_invites WHERE org_id = ANY(%s)",
     "candidate_requests": "SELECT org_id FROM candidate_requests WHERE org_id = ANY(%s)",
+    "interview_sessions": "SELECT org_id FROM interview_sessions WHERE org_id = ANY(%s)",
+    "session_utterances": "SELECT org_id FROM session_utterances WHERE org_id = ANY(%s)",
+    "session_turns": "SELECT org_id FROM session_turns WHERE org_id = ANY(%s)",
+    "session_events": "SELECT org_id FROM session_events WHERE org_id = ANY(%s)",
 }
 
 
@@ -118,10 +155,11 @@ def test_platform_notice_readable_but_not_writable(
 ) -> None:
     a, _ = orgs
     version = uuid.uuid4().int % 1_000_000
+    # Its own profile name: a newer 'india_default@1' would become every later test's notice.
     with owner_conn(db) as conn:
         notice = conn.execute(
             "INSERT INTO notice_versions (org_id, consent_profile, locale, version, body_md, "
-            "sha256, items) VALUES (NULL, 'india_default@1', 'en-IN', %s, 'draft', 'x', '[]') "
+            "sha256, items) VALUES (NULL, 'rls_test@1', 'en-IN', %s, 'draft', 'x', '[]') "
             "RETURNING id",
             (version,),
         ).fetchone()
@@ -132,7 +170,7 @@ def test_platform_notice_readable_but_not_writable(
     with app_tx(db, a) as conn, pytest.raises(errors.InsufficientPrivilege):
         conn.execute(
             "INSERT INTO notice_versions (org_id, consent_profile, locale, version, body_md, "
-            "sha256, items) VALUES (NULL, 'india_default@1', 'en-IN', %s, 'x', 'x', '[]')",
+            "sha256, items) VALUES (NULL, 'rls_test@1', 'en-IN', %s, 'x', 'x', '[]')",
             (version + 1,),
         )
 
@@ -286,6 +324,25 @@ def test_lookup_functions_cross_orgs_only_for_the_runtime_role(
             "SELECT org_id FROM app_find_public_interview(%s)", (f"slug-{b.hex}",)
         ).fetchone()
         assert found is not None and found[0] == b
+        # The voice worker's session lookup and the live-interview count (migration 0005).
+        attempt = conn.execute(
+            "SELECT id FROM interview_sessions WHERE org_id = ANY(%s)", ([a, b],)
+        ).fetchall()
+        assert len(attempt) == 1  # only A's own attempt is visible
+        live = conn.execute(
+            "SELECT app_count_live_sessions(now() - interval '1 minute')"
+        ).fetchone()
+        assert live is not None and live[0] >= 2  # counts both companies' live attempts
+    with owner_conn(db) as conn:
+        b_attempt = conn.execute(
+            "SELECT id FROM interview_sessions WHERE org_id = %s", (b,)
+        ).fetchone()
+    assert b_attempt is not None
+    with app_tx(db, a) as conn:
+        found = conn.execute(
+            "SELECT org_id FROM app_find_interview_session(%s)", (b_attempt[0],)
+        ).fetchone()
+        assert found is not None and found[0] == b
 
 
 def test_lookup_functions_are_not_public(db: Db) -> None:
@@ -294,10 +351,13 @@ def test_lookup_functions_are_not_public(db: Db) -> None:
             "SELECT p.proname, p.prosecdef, has_function_privilege('public', p.oid, 'EXECUTE'), "
             "p.proconfig FROM pg_proc p WHERE p.proname IN "
             "('app_user_memberships', 'app_find_team_invite', 'app_find_candidate_invite', "
-            "'app_find_public_interview') ORDER BY p.proname"
+            "'app_find_public_interview', 'app_find_interview_session', "
+            "'app_count_live_sessions') ORDER BY p.proname"
         ).fetchall()
     assert [(name, definer, public) for name, definer, public, _ in rows] == [
+        ("app_count_live_sessions", True, False),
         ("app_find_candidate_invite", True, False),
+        ("app_find_interview_session", True, False),
         ("app_find_public_interview", True, False),
         ("app_find_team_invite", True, False),
         ("app_user_memberships", True, False),

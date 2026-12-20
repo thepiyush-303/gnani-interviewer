@@ -24,6 +24,7 @@ from interviewer_api.keys import (
     load_org_cipher,
 )
 from interviewer_api.models import (
+    OPEN_SESSION_STATUSES,
     Candidate,
     CandidateInvite,
     CandidateRequest,
@@ -404,7 +405,12 @@ async def latest_session(session: AsyncSession, invite_id: uuid.UUID) -> Intervi
 
 
 def can_resume(last: InterviewSession | None, invite: CandidateInvite, now: dt.datetime) -> bool:
-    return last is not None and last.created_at > now - dt.timedelta(hours=invite.resume_hours)
+    """The latest attempt hasn't ended and is still inside the return window (D41)."""
+    return (
+        last is not None
+        and last.status in OPEN_SESSION_STATUSES
+        and last.created_at > now - dt.timedelta(hours=invite.resume_hours)
+    )
 
 
 async def db_now(session: AsyncSession) -> dt.datetime:

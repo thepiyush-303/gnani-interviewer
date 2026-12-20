@@ -4,7 +4,7 @@ An AI voice interviewer for hiring teams: set up a role, share a link, review ev
 results. [idea.md](idea.md) has the research and the phase plan, [decisions.md](decisions.md)
 the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
 
-**Status: Phase 2, candidate entry** (on branch `phase-2-candidate-entry`; progress in [PROGRESS.md](PROGRESS.md)). Built so far:
+**Status: Phase 3a, the voice interview** (on branch `phase-3a-voice-interview`; progress in [PROGRESS.md](PROGRESS.md)). Built so far:
 - Stage 0: the Interview Plan schema and its checker; a starter library for software
   engineering, customer support and campus freshers; consent profiles; a database with tenant
   isolation, an append-only audit log and consent ledger, and encrypted candidate data;
@@ -20,8 +20,12 @@ the product decisions, and [docs/adr/](docs/adr/README.md) the engineering ones.
 - Phase 2: candidate links (one per candidate, plus a public sign-up link per interview);
   the candidate's notice and consent; requests for another format or an accommodation;
   device checks; and the consent gate in front of "Start interview".
+- Phase 3a: the voice interview. An AI interviewer in a LiveKit room runs a fixed script
+  (AI disclosure, the plan's questions, closing) with Gnani speech. The candidate's screen has
+  captions and controls. The transcript is saved encrypted, with per-turn timings.
 
-Not built yet: the voice interview itself (Phase 3), scheduling, scoring and review.
+Not built yet: recording and the recruiter's transcript view (Phase 3b), AI-led follow-up
+questions, scheduling, scoring and review.
 [decisions.md](decisions.md) ("What's built" sections) explains it all in plain words.
 
 ## Layout
@@ -29,9 +33,11 @@ Not built yet: the voice interview itself (Phase 3), scheduling, scoring and rev
 ```
 packages/py-common/   interviewer_common: plan schema + validation, library, consent, crypto
 services/api/         interviewer_api: FastAPI app, SQLAlchemy models, Alembic migrations
+services/agent/       interviewer_agent: the voice worker (LiveKit Agents) that runs interviews
 packages/ts-client/   TypeScript types + client generated from the API's OpenAPI document
 apps/web/             Next.js app (App Router, Tailwind, shadcn/ui); /api bridge to the API
-scripts/              local setup helpers (db_setup.py, init_env.py)
+scripts/              local setup helpers (db_setup.py, init_env.py, livekit_server.py)
+tools/                downloaded programs such as the LiveKit server (git-ignored)
 infra/                docker-compose.yml for later phases (untested)
 docs/adr/             architecture decision records
 ```
@@ -93,10 +99,32 @@ Limits per company per 24 hours: `AI_DAILY_DRAFTS` (20) and `AI_DAILY_CHAT_EDITS
 After publishing an interview, open its **Candidates** tab. Add a candidate (their invite
 email appears in the developer outbox, http://localhost:3000/dev/outbox), or open the public
 link. The candidate's link (`/i/...`) shows the notice, asks for consent, runs the device
-checks and ends at "Start interview". The voice interview itself is Phase 3.
+checks and ends at "Start interview", which opens the voice interview (below).
 
 The public sign-up form uses Cloudflare Turnstile. Locally it uses Cloudflare's public test
 keys, which always pass, and the API skips the check when `TURNSTILE_SECRET_KEY` is empty.
+
+### The voice interview
+
+It needs two more programs running, each in its own terminal:
+
+```bash
+make env            # once: adds the new settings (AGENT_API_TOKEN, LIVEKIT_*, ...) to .env
+make voice-server   # LiveKit server on ws://127.0.0.1:7880 (downloads it into tools/ the first time)
+make dev-agent      # the voice worker that joins each interview
+```
+
+Then press **Start interview** on a candidate link. Allow the microphone; the AI introduces
+itself and asks the questions; pause about 1.5 seconds to finish an answer.
+
+- **Speech:** with `GNANI_API_KEY` in `.env`, the worker uses Gnani Prisma v3.0 (speech to
+  text) and Timbre v3.0 (the AI's voice). Without it, and only in development, it uses
+  **stand-in speech**: the AI's voice is a soft tone, its words appear as captions, and your
+  answers are saved as "(stand-in transcript: about N seconds of speech)". Add the key to
+  `.env` yourself (`SPEECH_MODE=auto` picks it up) and restart `make dev-agent`.
+- At most `VOICE_MAX_LIVE` (8) interviews run at once.
+- The worker never touches the database: it reports to the API's internal endpoints with
+  `AGENT_API_TOKEN`.
 
 ### Production notes
 
@@ -111,6 +139,11 @@ keys, which always pass, and the API skips the check when `TURNSTILE_SECRET_KEY`
 - For the public sign-up link, create a Turnstile widget in a (free) Cloudflare account. Give
   the API its `TURNSTILE_SECRET_KEY` (it refuses to start in production without one) and
   build the website with `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (decisions.md D39).
+- For the voice interview, run a real LiveKit server (or LiveKit Cloud) and give the API and
+  the worker its `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, plus a long random
+  `AGENT_API_TOKEN` shared by both (and `LIVEKIT_PUBLIC_URL` if browsers reach LiveKit at
+  another address). The API refuses to start in production with the
+  development LiveKit key or without the token. Stand-in speech is refused in production.
 
 Check a plan from a starter template (the response includes its validation report):
 

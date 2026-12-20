@@ -87,6 +87,10 @@ export type CandidatePrefs = Schemas["CandidatePrefs"];
 export type CandidateNotice = Schemas["NoticeOut"];
 export type PublicInterview = Schemas["PublicInterviewOut"];
 
+// Voice interview (decisions.md Q19)
+export type RoomPass = Schemas["JoinOut"];
+export type CandidateSession = Schemas["SessionOut"];
+
 // Audit
 export type AuditEntry = Schemas["AuditEntry"];
 export type AuditPage = Schemas["AuditPage"];

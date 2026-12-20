@@ -353,8 +353,23 @@ class EmailOutbox(Base):
 INVITE_SOURCES = ("recruiter", "public")
 REQUEST_KINDS = ("other_format", "accommodation", "under_18")
 REQUEST_STATUSES = ("open", "approved", "declined")
-SESSION_STATUSES = ("created",)
-"""Phase 3 adds the live states (connected, completed, interrupted ...)."""
+SESSION_STATUSES = (
+    "created",
+    "live",
+    "completed",
+    "ended_by_candidate",
+    "interrupted",
+    "failed",
+)
+"""``created`` by the consent gate (Phase 2); ``live`` once the interviewer begins
+(Phase 3a, decisions.md Q19). The last four are final."""
+OPEN_SESSION_STATUSES = ("created", "live")
+UTTERANCE_SPEAKERS = ("agent", "candidate")
+UTTERANCE_KINDS = ("intro", "question", "repeat", "closing", "reply", "answer")
+"""Agent: intro (greeting, AI disclosure, readiness question), question (with the
+acknowledgement before it), repeat, closing. Candidate: reply (to the readiness
+question), answer (to an interview question)."""
+UTTERANCE_SOURCES = ("realtime", "batch")
 
 
 class CandidateInvite(Base):
@@ -451,9 +466,100 @@ class InterviewSession(Base):
     interview_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_versions.id"))
     consent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("consents.id"))
     attempt_no: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(Text, server_default=text("'created'"))
+    status: Mapped[str] = mapped_column(Text, server_default=text("'created'"), index=True)
     ip: Mapped[str | None] = mapped_column(INET)
     user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = _created_at()
+    # --- the voice room (Phase 3a, decisions.md Q19)
+    room_name: Mapped[str | None] = mapped_column(Text, unique=True)
+    dispatched_at: Mapped[dt.datetime | None]
+    """When LiveKit was asked for this room's interviewer (explicit dispatch, CONV-01)."""
+    live_at: Mapped[dt.datetime | None]
+    agent_seen_at: Mapped[dt.datetime | None]
+    """Last message from the voice worker; counts towards the live-interview limit."""
+    ended_at: Mapped[dt.datetime | None]
+    end_reason: Mapped[str | None] = mapped_column(Text)
+    clock_ms: Mapped[int | None] = mapped_column(Integer)
+    speech: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    """Speech setup used: mode (gnani or fake), models, voice, language."""
+    latency: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    """Voice-to-voice summary written when the interview ends (P50, P95, turns)."""
+
+
+class SessionUtterance(Base):
+    """One line of the transcript (idea.md CONV-16). The text is encrypted with the
+    company's key: it is the candidate's own words."""
+
+    __tablename__ = "session_utterances"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (
+        CheckConstraint(_in("speaker", UTTERANCE_SPEAKERS), name="speaker"),
+        CheckConstraint(_in("kind", UTTERANCE_KINDS), name="kind"),
+        CheckConstraint(_in("source", UTTERANCE_SOURCES), name="source"),
+        UniqueConstraint("session_id", "seq"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
+    seq: Mapped[int] = mapped_column(Integer)
+    speaker: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    question_id: Mapped[str | None] = mapped_column(Text)
+    text_enc: Mapped[bytes]
+    interrupted: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    started_ms: Mapped[int | None] = mapped_column(Integer)
+    """Milliseconds from the start of the interview clock."""
+    ended_ms: Mapped[int | None] = mapped_column(Integer)
+    language: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, server_default=text("'realtime'"))
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class SessionTurn(Base):
+    """Timings of one exchange: the candidate stops, the interviewer answers (OBS-01).
+
+    All values are milliseconds; any may be missing when the stage didn't happen.
+    """
+
+    __tablename__ = "session_turns"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+    __table_args__ = (UniqueConstraint("session_id", "turn_no"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
+    turn_no: Mapped[int] = mapped_column(Integer)
+    end_of_turn_ms: Mapped[int | None] = mapped_column(Integer)
+    """From the end of the candidate's speech to deciding their answer is finished."""
+    transcription_ms: Mapped[int | None] = mapped_column(Integer)
+    """From the end of speech to the final transcript."""
+    reply_ms: Mapped[int | None] = mapped_column(Integer)
+    """Time to the first word of the reply (the script now; an AI model in Phase 5)."""
+    tts_first_audio_ms: Mapped[int | None] = mapped_column(Integer)
+    voice_to_voice_ms: Mapped[int | None] = mapped_column(Integer)
+    """From the end of the candidate's speech to the interviewer's first sound."""
+    created_at: Mapped[dt.datetime] = _created_at()
+
+
+class SessionEvent(Base):
+    """Something that happened in a live interview: joined, time warnings, controls used."""
+
+    __tablename__ = "session_events"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (SQLAlchemy reads it as-is)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    type: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    clock_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[dt.datetime] = _created_at()
 
 
@@ -471,6 +577,9 @@ TENANT_TABLES = (
     "candidate_invites",
     "candidate_requests",
     "interview_sessions",
+    "session_utterances",
+    "session_turns",
+    "session_events",
 )
 PLATFORM_TABLES = ("users", "login_tokens", "user_sessions", "email_outbox")
 """Not tenant-scoped: no org_id, no row-level security."""
@@ -479,8 +588,11 @@ SECURITY_DEFINER_FUNCTIONS = (
     "app_find_team_invite(bytea)",
     "app_find_candidate_invite(bytea)",
     "app_find_public_interview(text)",
+    "app_find_interview_session(uuid)",
+    "app_count_live_sessions(timestamp with time zone)",
 )
-"""Cross-org lookups that row-level security would otherwise hide (migrations 0002, 0004)."""
+"""Cross-org lookups that row-level security would otherwise hide (migrations 0002, 0004,
+0005)."""
 APPEND_ONLY_TABLES = ("audit_logs", "consents")
 IMMUTABLE_TABLES = ("interview_versions", "notice_versions")
 

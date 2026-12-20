@@ -3,7 +3,7 @@ name = "gnani-interviewer"
 version = "0.0.0"
 description = "AI voice interviewer platform (workspace root)"
 requires-python = ">=3.12"
-dependencies = ["interviewer-common", "interviewer-api"]
+dependencies = ["interviewer-common", "interviewer-api", "interviewer-agent"]
 
 [tool.uv]
 package = false
@@ -11,9 +11,10 @@ package = false
 [tool.uv.sources]
 interviewer-common = { workspace = true }
 interviewer-api = { workspace = true }
+interviewer-agent = { workspace = true }
 
 [tool.uv.workspace]
-members = ["packages/py-common", "services/api"]
+members = ["packages/py-common", "services/api", "services/agent"]
 
 [dependency-groups]
 dev = [
@@ -35,21 +36,21 @@ extend-exclude = ["apps", "node_modules"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "ASYNC"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["interviewer_common", "interviewer_api"]
+known-first-party = ["interviewer_common", "interviewer_api", "interviewer_agent"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/py-common/src", "services/api/src"]
-packages = ["interviewer_common", "interviewer_api"]
+mypy_path = ["packages/py-common/src", "services/api/src", "services/agent/src"]
+packages = ["interviewer_common", "interviewer_api", "interviewer_agent"]
 
 [[tool.mypy.overrides]]
 module = ["pytest_postgresql.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py-common/tests", "services/api/tests"]
+testpaths = ["packages/py-common/tests", "services/api/tests", "services/agent/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --import-mode=importlib"

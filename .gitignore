@@ -33,3 +33,6 @@ next-env.d.ts
 
 # make check-gen output
 .gen-check/
+
+# Downloaded tools (make voice-server)
+tools/

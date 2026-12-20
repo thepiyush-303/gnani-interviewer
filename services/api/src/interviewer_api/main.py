@@ -19,6 +19,7 @@ from interviewer_api.routes import (
     library,
     plans,
     team,
+    voice,
 )
 from interviewer_api.settings import ApiSettings
 
@@ -49,6 +50,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     # Cloudflare Turnstile check for the public sign-up form (D39). None: the real
     # check (or none without a secret, outside production). Tests put a stand-in here.
     app.state.turnstile = None
+    # The LiveKit server (decisions.md Q19). None: the real server from LIVEKIT_*
+    # settings. Tests put a stand-in here.
+    app.state.livekit = None
 
     app.add_middleware(
         CORSMiddleware,
@@ -66,6 +70,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(candidates.router)
     app.include_router(candidate.router)
     app.include_router(audit_log.router)
+    app.include_router(voice.router)
     # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
     app.include_router(dev.router)
     return app

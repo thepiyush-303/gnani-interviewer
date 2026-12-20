@@ -3181,6 +3181,78 @@
         }
       }
     },
+    "/v1/candidate/join": {
+      "post": {
+        "tags": [
+          "candidate"
+        ],
+        "summary": "Join",
+        "description": "A pass into the voice room of the started attempt (Phase 3a, decisions.md Q19).\n\nThe first join opens the room and asks LiveKit for one interviewer (explicit\ndispatch); a join that comes back before the interviewer arrived asks again only\nafter a grace period. At most ``VOICE_MAX_LIVE`` interviews run at once.",
+        "operationId": "join_v1_candidate_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/interview": {
       "post": {
         "tags": [
@@ -4496,6 +4568,7 @@
               "preflight",
               "ready",
               "started",
+              "finished",
               "blocked"
             ],
             "title": "Step"
@@ -5785,6 +5858,39 @@
           "personality"
         ],
         "title": "JdTermCategory"
+      },
+      "JoinOut": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionOut"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "room": {
+            "type": "string",
+            "title": "Room"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "url",
+          "room",
+          "identity",
+          "token"
+        ],
+        "title": "JoinOut",
+        "description": "A short-lived pass into the interview's voice room (Phase 3a, decisions.md Q19)."
       },
       "LevelBand": {
         "type": "string",
@@ -7666,13 +7772,38 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "live",
+              "completed",
+              "ended_by_candidate",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
           }
         },
         "type": "object",
         "required": [
           "id",
           "attempt_no",
-          "created_at"
+          "created_at",
+          "status"
         ],
         "title": "SessionOut"
       },
