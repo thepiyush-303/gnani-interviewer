@@ -23,6 +23,9 @@ export default function Home() {
               Sign in
             </LinkButton>
           </div>
+          <Link href="/architecture" className="text-[13px] text-aurora-foreground/70 hover:text-aurora-foreground">
+            How it&apos;s built ›
+          </Link>
           <Link href="/dev/status" className="text-[13px] text-aurora-foreground/70 hover:text-aurora-foreground">
             Developer status page ›
           </Link>
