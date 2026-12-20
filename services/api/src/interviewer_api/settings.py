@@ -15,7 +15,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 class ApiSettings(BaseSettings):
     """Read from environment variables, then the repository's ``.env`` file."""
 
-    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+    # An empty line such as `TURNSTILE_SECRET_KEY=` means "not set", not an empty secret.
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env", extra="ignore", env_ignore_empty=True
+    )
 
     environment: Literal["dev", "test", "prod"] = "dev"
 
@@ -60,6 +63,29 @@ class ApiSettings(BaseSettings):
     # the check is skipped, which is allowed only in development and tests.
     turnstile_secret_key: SecretStr | None = None
 
+    # --- Voice interview (decisions.md Q19)
+    # The LiveKit server (D50). `make voice-server` runs one locally in development mode,
+    # which uses these well-known development credentials; production needs real ones.
+    livekit_url: str = "ws://127.0.0.1:7880"
+    # What the candidate's browser connects to, when it differs from the API's view.
+    livekit_public_url: str | None = None
+    livekit_api_key: str = "devkey"
+    livekit_api_secret: SecretStr = SecretStr("secret")
+    # The voice worker's name; rooms get exactly this interviewer (explicit dispatch).
+    livekit_agent_name: str = "interviewer"
+    # Shared secret the voice worker sends to the internal endpoints. `make env` writes one.
+    agent_api_token: SecretStr | None = None
+    # At most this many live interviews at once (SCALE-03, simple): each uses 2 Gnani
+    # connections and the pay-as-you-go plan allows 20.
+    voice_max_live: int = 8
+
+    # --- Recording and housekeeping (Phase 3b, decisions.md Q20)
+    # Encrypted recording pieces live here (git-ignored). Cloud storage replaces it later.
+    recordings_dir: Path = REPO_ROOT / "var" / "recordings"
+    # Background clean-up inside the API: stuck live attempts every minute, deletion after
+    # the retention periods every few hours. Tests turn it off and call it directly.
+    housekeeping: bool = True
+
     @model_validator(mode="after")
     def _fake_ai_only_in_development(self) -> ApiSettings:
         if self.ai_mode == "fake" and self.environment == "prod":
@@ -70,6 +96,19 @@ class ApiSettings(BaseSettings):
     def _turnstile_in_production(self) -> ApiSettings:
         if self.environment == "prod" and self.turnstile_secret_key is None:
             raise ValueError("TURNSTILE_SECRET_KEY is required when ENVIRONMENT=prod (D39)")
+        return self
+
+    @model_validator(mode="after")
+    def _real_livekit_credentials_in_production(self) -> ApiSettings:
+        if self.environment == "prod" and (
+            self.livekit_api_key == "devkey"
+            or self.livekit_api_secret.get_secret_value() == "secret"
+            or self.agent_api_token is None
+        ):
+            raise ValueError(
+                "ENVIRONMENT=prod needs real LIVEKIT_API_KEY, LIVEKIT_API_SECRET and "
+                "AGENT_API_TOKEN (the development defaults are public)"
+            )
         return self
 
     @property

@@ -59,6 +59,7 @@ from interviewer_api.deps import get_sessions, get_settings
 from interviewer_api.interview_ops import api_error
 from interviewer_api.mailer import candidate_invite_email, candidate_notice_email, send_email
 from interviewer_api.models import (
+    OPEN_SESSION_STATUSES,
     Candidate,
     CandidateInvite,
     CandidateRequest,
@@ -72,15 +73,26 @@ from interviewer_api.routes.auth import EMAIL_PATTERN
 from interviewer_api.routes.interviews import ERRORS
 from interviewer_api.security import client_ip, hash_token, require_trusted_origin, user_agent
 from interviewer_api.settings import ApiSettings
+from interviewer_api.voice_ops import (
+    DISPATCH_GRACE,
+    LiveKitError,
+    LiveKitGateway,
+    livekit_gateway,
+    public_livekit_url,
+)
 from interviewer_common.consent.profiles import ConsentItemKey, get_profile
 from interviewer_common.crypto import normalise_email
+from interviewer_common.voice import DispatchMetadata, candidate_identity, room_name
 
 router = APIRouter(tags=["candidate"], dependencies=[Depends(require_trusted_origin)])
 
 Settings = Annotated[ApiSettings, Depends(get_settings)]
 Sessions = Annotated[SessionMaker, Depends(get_sessions)]
 
-Step = Literal["notice", "preflight", "ready", "started", "blocked"]
+Step = Literal["notice", "preflight", "ready", "started", "finished", "blocked"]
+SessionStatus = Literal[
+    "created", "live", "completed", "ended_by_candidate", "interrupted", "failed"
+]
 Blocked = Literal["unknown", "revoked", "expired", "closed", "used", "under_18"]
 
 
@@ -113,6 +125,18 @@ class SessionOut(BaseModel):
     id: uuid.UUID
     attempt_no: int
     created_at: dt.datetime
+    status: SessionStatus
+    ended_at: dt.datetime | None = None
+
+
+def _session_out(attempt: InterviewSession) -> SessionOut:
+    return SessionOut(
+        id=attempt.id,
+        attempt_no=attempt.attempt_no,
+        created_at=attempt.created_at,
+        status=attempt.status,  # checked by the table constraint
+        ended_at=attempt.ended_at,
+    )
 
 
 class CandidateView(BaseModel):
@@ -166,6 +190,16 @@ class StartOut(BaseModel):
     session: SessionOut
     resumed: bool
     message: str
+
+
+class JoinOut(BaseModel):
+    """A short-lived pass into the interview's voice room (Phase 3a, decisions.md Q19)."""
+
+    session: SessionOut
+    url: str
+    room: str
+    identity: str
+    token: str
 
 
 class PublicInterviewOut(BaseModel):
@@ -298,8 +332,13 @@ async def _view(ctx: _Ctx) -> CandidateView:
     last = await latest_session(s, invite.id)
     used = await session_count(s, invite.id)
     assert ctx.notice is not None
-    if blocked is not None:
-        step: Step = "blocked"
+    finished = last is not None and last.status not in OPEN_SESSION_STATUSES
+    if finished and blocked == "used":
+        # The interview happened: say so, rather than "this link has been used".
+        step: Step = "finished"
+        blocked = None
+    elif blocked is not None:
+        step = "blocked"
     elif last is not None and can_resume(last, invite, ctx.now):
         step = "started"
     elif not current:
@@ -338,8 +377,8 @@ async def _view(ctx: _Ctx) -> CandidateView:
             )
             for r in requests
         ],
-        session=SessionOut(id=last.id, attempt_no=last.attempt_no, created_at=last.created_at)
-        if last is not None and step == "started"
+        session=_session_out(last)
+        if last is not None and step in ("started", "finished")
         else None,
     )
 
@@ -589,9 +628,7 @@ async def start(body: TokenRequest, request: Request, sessions: Sessions) -> Sta
         if can_resume(last, ctx.invite, ctx.now):
             assert last is not None
             return StartOut(
-                session=SessionOut(
-                    id=last.id, attempt_no=last.attempt_no, created_at=last.created_at
-                ),
+                session=_session_out(last),
                 resumed=True,
                 message="Your interview is already set up.",
             )
@@ -622,9 +659,68 @@ async def start(body: TokenRequest, request: Request, sessions: Sessions) -> Sta
             ctx, "candidate.session_started", session_id=str(new.id), attempt_no=new.attempt_no
         )
         return StartOut(
-            session=SessionOut(id=new.id, attempt_no=new.attempt_no, created_at=new.created_at),
+            session=_session_out(new),
             resumed=False,
             message="Your interview is set up.",
+        )
+
+
+@router.post("/v1/candidate/join", response_model=JoinOut, responses=ERRORS)
+async def join(
+    body: TokenRequest,
+    request: Request,
+    sessions: Sessions,
+    livekit: Annotated[LiveKitGateway, Depends(livekit_gateway)],
+) -> JoinOut:
+    """A pass into the voice room of the started attempt (Phase 3a, decisions.md Q19).
+
+    The first join opens the room and asks LiveKit for one interviewer (explicit
+    dispatch); a join that comes back before the interviewer arrived asks again only
+    after a grace period. At most ``VOICE_MAX_LIVE`` interviews run at once.
+    """
+    invite_id, org_id = await _locate(sessions, body.token)
+    async with tenant_session(sessions, org_id) as s:
+        ctx = await _load(request, s, invite_id)
+        _refuse_if_blocked(await _blocked(ctx))
+        last = await latest_session(s, ctx.invite.id)
+        if last is None or not can_resume(last, ctx.invite, ctx.now):
+            raise api_error(409, "not_started", "Start the interview first.")
+        room = room_name(str(last.id))
+        identity = candidate_identity(str(last.id))
+        stale = last.dispatched_at is None or last.dispatched_at < ctx.now - DISPATCH_GRACE
+        if last.status == "created" and stale:
+            live = await s.scalar(select(func.app_count_live_sessions(ctx.now - DISPATCH_GRACE)))
+            if int(live or 0) >= ctx.settings.voice_max_live:
+                raise api_error(
+                    503,
+                    "rooms_busy",
+                    "All interview rooms are busy. Please try again in a minute.",
+                )
+            try:
+                await livekit.open_room(room, DispatchMetadata(session_id=str(last.id)))
+            except LiveKitError as exc:
+                raise api_error(
+                    503,
+                    "voice_unavailable",
+                    "The interview room isn't available right now. Please try again shortly.",
+                ) from exc
+            first = last.dispatched_at is None
+            last.room_name = room
+            last.dispatched_at = ctx.now
+            await _audit(
+                ctx,
+                "candidate.room_opened" if first else "candidate.room_reopened",
+                session_id=str(last.id),
+            )
+        cipher = await org_cipher(s, ctx.settings, org_id)
+        candidate = await s.get(Candidate, ctx.invite.candidate_id)
+        name = reveal(cipher, candidate).name if candidate else ""
+        return JoinOut(
+            session=_session_out(last),
+            url=public_livekit_url(ctx.settings),
+            room=room,
+            identity=identity,
+            token=livekit.room_pass(room=room, identity=identity, name=name or "Candidate"),
         )
 
 

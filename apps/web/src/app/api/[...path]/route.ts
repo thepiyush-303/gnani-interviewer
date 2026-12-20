@@ -15,7 +15,7 @@ import { SESSION_COOKIES } from "@/lib/session-cookie";
  */
 
 const REQUEST_HEADERS = ["accept", "content-type", "origin", "user-agent"];
-const RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after"];
+const RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after", "x-recording-failed-pieces"];
 const SEGMENT = /^[A-Za-z0-9._~-]+$/;
 
 async function forward(

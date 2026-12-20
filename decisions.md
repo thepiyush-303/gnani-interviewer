@@ -31,6 +31,8 @@ This file is a running Q&A between us. You ask questions, I answer them here, an
 | Q16 | Phase 1b decisions: the AI assistant and the new look | Claude Opus 5.5 drafts a plan from a pasted job description and makes chat edits; every suggestion is a change to accept or reject; library-only drafts ("Made without AI") when AI isn't set up; 20 drafts and 200 chat edits per company per day; AI items need "Mark reviewed"; the whole site follows DESIGN.md's visual system, dark only (see also "What's built (Phase 1b)") | Decided (2026-12-19) |
 | Q17 | Light and dark themes, and a Next.js check | A sun/moon button switches themes; dark by default; light theme with a grey page and white cards; a lighter aurora in light mode; the choice is kept in the browser; signed-in pages skip Next.js's instant-navigation check | Decided (2026-12-19) |
 | Q18 | Phase 2 decisions: candidate entry | Both link kinds (one per candidate, plus a public link per interview), invite email plus a copyable link, our draft notice labelled until a lawyer reviews it, Cloudflare Turnstile on the public form, links last 14 days with 1 attempt and a 24-hour return window, a browser test tone for the speaker check, requests listed in the app and emailed, under-18s routed to a person, progress tracked in PROGRESS.md | Decided (2026-12-19) |
+| Q19 | Phase 3a decisions: the voice interview | Gnani Prisma v3.0 and Timbre v3.0 through LiveKit, a stand-in speech mode until you add a Gnani key, one default voice, a local LiveKit server, a fixed spoken script (Claude joins the live talk in Phase 5), recordings as encrypted local files (3b), Phase 3 split into 3a and 3b | Decided (2026-12-19) |
+| Q20 | Phase 3b decisions: recording and transcripts | One two-channel recording (candidate left, AI right) in encrypted 30-second pieces with SHA-256 fingerprints; Admins, Recruiters and Hiring Managers open transcripts and recordings (every opening audited); a "View interview" page with a player and a clickable transcript; a daily job deletes recordings and transcripts after the company's retention period | Decided (2026-12-20) |
 
 > I renumbered your list because it had two questions numbered "2". Your 1 → Q1, your first 2 → Q2, your second 2 → Q3, your 3 → Q4, your 4 → Q5, your 5 → Q6, your 6 → Q7.
 
@@ -2086,4 +2088,119 @@ _Updated 2026-12-19._ What the Phase 2 decisions (Q18, D36–D46) turned into. I
 - **Production needs** a real email provider (T3) and Turnstile keys (D39).
 - **Approve and Decline only record the answer;** arranging the alternative is done with the candidate directly (the P1 workflow comes later). No scheduling yet (Q6).
 - **Tested:** 15 new API and database tests (350 in all), and a scripted browser run through the whole candidate journey with a simulated microphone, in both themes. **Nobody has clicked through by hand yet,** and it hasn't been tried with a real microphone or on a phone.
+
+
+---
+
+## Q19. Phase 3a decisions: the voice interview
+
+_Decided 2026-12-19, by your answers while planning Phase 3 (idea.md §7, Phase 3). The technical notes at the end are the "how", open to change; the ones marked **please confirm** are choices I made while planning._
+
+**Phase 3a in one line:** a candidate who presses "Start interview" talks to an AI interviewer in the browser: it introduces itself as an AI, asks the interview's questions in order, listens to each answer, and closes on time; every line said by either side is saved as a transcript, with timings for each turn.
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D47 | Speech models | **Gnani Prisma v3.0** for speech-to-text (English, India; the interview's skills as key terms) and **Gnani Timbre v3.0** for the AI's voice, both through LiveKit's Gnani plugin. |
+| D48 | Without a Gnani key | **A stand-in speech mode** (`SPEECH_MODE=fake`), allowed only in development and tests: the AI's voice is a soft tone while its words appear as captions, and each stretch of candidate speech is saved as "(stand-in transcript: about N seconds of speech)". You add `GNANI_API_KEY` to `.env` yourself when you have it (never paste it in chat); `SPEECH_MODE=auto` then uses Gnani with no code change. |
+| D49 | AI voice | **One platform default** Timbre v3.0 voice for every interview (`Avinash`, the plugin's default for v3.0; a setting). A per-interview voice picker with previews comes later. |
+| D50 | Voice server | **The LiveKit server program, run locally:** `make voice-server` downloads it once into a git-ignored `tools/` folder (checked against its published checksum) and starts it in development mode. |
+| D51 | What the AI says | **A fixed script now, Claude later.** Greeting with the AI disclosure, a readiness question, each question of the published plan in order, a short neutral acknowledgement between answers, and a closing. No AI model writes live speech until Phase 5. |
+| D52 | Recordings | **Encrypted segment files in a git-ignored local folder**, behind a storage interface so cloud storage can replace it. Built in Phase 3b. |
+| D53 | Split | **3a:** voice room, speech, the scripted interview, the candidate's interview screen, transcript and per-turn timings, time limit, a limit on live interviews. **3b:** recording, the recruiter's transcript view, and hardening (Gnani's 15-minute connection limit, longer time-limit tests). |
+| D54 | Branch | `phase-3a-voice-interview`, from `main` (which now has Phases 1b and 2). |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **The voice worker talks to the API, not the database.** It reports the transcript, timings and events to internal API endpoints with a shared secret (`AGENT_API_TOKEN`). It holds no database password and no encryption key; the API encrypts the transcript with the company's key, like other personal data.
+- **Rooms are opened on demand.** "Start interview" sets up the attempt (Phase 2); joining then gives the browser a short-lived room pass and asks LiveKit for exactly one interviewer for that room (explicit dispatch, idea.md CONV-01).
+- **Please confirm or change these choices, made while planning:**
+  - **When an answer counts as finished:** after **1.5 seconds of silence**, or 2.5 seconds with the candidate's "extra thinking time" setting. Shorter waits answer faster but cut people off mid-thought; Phase 4 replaces this with smarter turn-taking.
+  - **No interrupting the AI in 3a.** While the AI is speaking, the candidate's microphone is not listened to, so a cough can't skip a question. Phase 4 adds proper barge-in.
+  - **"Slower AI speech"** (pre-flight setting) means Timbre speed 0.85 instead of 1.0.
+  - **Time limit:** the clock starts when the AI starts speaking. At the planned length, no new question is asked and the AI closes after the current answer; at the planned length plus 10% it closes at once.
+  - **At most 8 live interviews at a time** (`VOICE_MAX_LIVE`), because each uses 2 Gnani connections and Gnani's pay-as-you-go plan allows 20. When full, the candidate sees "All interview rooms are busy. Please try again in a minute." (idea.md SCALE-03, the simple version.)
+  - **The disclosure tells the truth about recording:** in 3a it says the conversation is transcribed; it says "recorded and transcribed" only once recording exists (3b).
+  - **The readiness question:** any spoken reply continues, and that reply is saved as the candidate's confirmation (CAN-08).
+  - **If the candidate leaves the room** (closes the tab, loses the connection for good), the attempt ends as "interrupted". Coming back into the same interview is later work (resilience, idea.md RES).
+  - **The interview screen (CAN-06, basic):** listening / thinking / speaking, the clock, "Question 3 of 6", the AI's captions (on or off), mute, "Repeat the question", "End interview" with a confirmation, and connection quality. "I need a moment" is Phase 4's hold mode.
+
+
+---
+
+## What's built (Phase 3a)
+
+_Updated 2026-12-20._ What the Phase 3a decisions (Q19, D47–D54) turned into. It is committed and pushed on the branch `phase-3a-voice-interview` (not merged into `main` yet). Day-to-day status is in [PROGRESS.md](PROGRESS.md).
+
+**In one line:** a candidate who presses "Start interview" now talks to an AI interviewer in the browser. It says it is an AI, asks the published plan's questions in order, listens, and closes on time. Every line from both sides is saved encrypted, with timings for each turn.
+
+| Area | What it does |
+| --- | --- |
+| **Interview screen** (`/i/...` after "Start interview") | A glowing circle shows whether the AI is listening, thinking or speaking, and moves with its voice. Also on the screen: the clock against the planned length, "Introduction" / "Question 2 of 5" / "Wrapping up", and captions of what the AI says (on by default, following the candidate's pre-flight choice). The buttons are Mute (with a small level meter), Repeat question, Hide captions, and End interview (with a confirmation). A connection badge shows "good", "weak" or "Reconnecting…", and an orange "Test mode" label appears when stand-in speech is on. |
+| **Finished screen** | "Thank you, the interview is finished", "You ended the interview", "The interview was interrupted" or "Something went wrong on our side", with the end time. The link then shows this screen instead of starting again. |
+| **Voice worker** (`services/agent`) | A separate program (`make dev-agent`) that joins each interview room. It runs the fixed script (D51) with Gnani Prisma v3.0 / Timbre v3.0 (D47), or with stand-in speech without a key (D48). It keeps the time limit and answers Repeat and End. It reports every line, turn timing and event to the API with the shared secret, and reports the outcome however the interview ends. |
+| **API** | `POST /v1/candidate/join` gives the browser a 10-minute room pass and asks LiveKit for exactly one interviewer. It refuses with "All interview rooms are busy" above `VOICE_MAX_LIVE` live interviews. Internal endpoints for the worker (hidden from the public API document) save the encrypted transcript, turn timings and events, and on "end" store the outcome and a latency summary (P50/P95). |
+| **Records** | Migration 0005: transcript lines (encrypted with the company's key), turn timings, session events, and the session's status, end reason, length and latency summary. Audit entries: room opened, interview live, interview ended (with minutes and the P50 delay). |
+
+### How to try it
+
+1. `make migrate` (this phase adds migration 0005), and `make env` once to add the new settings to `.env` (it lists the names it added and changes no existing line).
+2. Two more terminals besides the API and website: `make voice-server` (first run downloads LiveKit), then `make dev-agent`.
+3. Invite yourself to a published interview and go through the candidate link as in Phase 2, then press **Start interview**. Without `GNANI_API_KEY` the AI "speaks" as a soft tone and the captions show its words. That is test mode.
+4. When you have a Gnani key, add `GNANI_API_KEY=...` to `.env` yourself and restart `make dev-agent`; `SPEECH_MODE=auto` then uses Gnani.
+
+### Technical notes added while building (say if you want any changed)
+
+- **The microphone is asked for before the room opens,** so refusing it never uses up an attempt.
+- **Any departure ends the attempt as "interrupted".** That includes a dropped connection, which LiveKit times out after about 20 seconds. The first browser test found that a dropped connection left the attempt "live", so the worker now reports the outcome before it shuts down, and a test covers it.
+- **Empty settings count as "not set".** `make env` writes empty lines such as `TURNSTILE_SECRET_KEY=`. Before this fix, an empty Turnstile secret would have made the public sign-up page call Cloudflare with no secret instead of skipping the check locally.
+
+### Not done yet, and honest limits
+
+- **Real Gnani speech is untested** (no key yet). Every run used stand-in speech. With it, voice-to-voice P50 was 1.23 s, almost all of it the 1.2 s silence wait that ends an answer. Gnani's recognition and voice start-up time come on top.
+- **No recording, and no transcript view for recruiters yet.** Both are Phase 3b. The transcript is saved, but only the database shows it so far.
+- **If the worker program is killed outright,** the attempt can stay "live". Clean-up for that is 3b hardening.
+- **Tested:** 36 new Python tests (386 in all). Scripted Chrome runs with a simulated microphone covered a full interview with a repeat, an early end in the light theme, and a browser killed mid-interview. No browser errors. **Not clicked through by hand, not tried with a real microphone or on a phone,** and not run with several interviews at once.
+
+
+---
+
+## Q20. Phase 3b decisions: recording and transcripts
+
+_Decided 2026-12-20, by your answers while planning Phase 3b (D53). The technical notes at the end are the "how", open to change; the ones marked **please confirm** are choices I made while planning._
+
+**Phase 3b in one line:** interviews are now recorded (only with the candidate's recording consent), and a recruiter can open a finished interview to read the transcript and listen, jumping to any line; recordings and transcripts are deleted when the company's retention period ends.
+
+### Decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D55 | Recording form | **One two-channel recording:** the candidate's voice on the left channel, the AI's on the right, so each voice stays separate for later scoring yet plays as one file. Stored as **encrypted 30-second pieces**, each with a **SHA-256 fingerprint**, plus a list of the pieces (idea.md CONV-15); joined into one file for playback. |
+| D56 | Who can open content | **Admins, Recruiters and Hiring Managers** can read transcripts and play recordings. **Viewers** see that an interview happened, its length and how it ended, but not what was said. **Every opening of a transcript or recording is written to the audit log.** |
+| D57 | Review page | A **"View interview"** link on each candidate in the Candidates tab opens a page with the audio player and the transcript: clicking a line jumps the audio there, and the line being played is highlighted. Facts: status, length, how it ended, repeats asked. Technical timings in a collapsed **"Interview health"** box. No scoring (Phase 7). |
+| D58 | Deletion | **A simple daily deletion job now:** recordings are deleted after the company's `recordings_days`, transcript text after `transcripts_days` (both 180 days by default, the existing company settings). A record of each deletion goes to the audit log. Legal hold and settings screens stay in Phase 12. |
+| D59 | Branch | `phase-3b-recording-transcripts`, from `phase-3a-voice-interview` (3a is pushed but not merged yet). |
+
+### Technical notes (not product decisions; say if you want any changed)
+
+- **Recording starts only with recording consent** (SEC-05): the API tells the worker to record only when the candidate's current consent includes the recording item, and refuses recording pieces for any other session. The AI then says "recorded and transcribed", and the candidate's screen shows a small "Recording" mark.
+- **How audio is captured:** the worker adds a hidden, listen-only participant to the room that hears exactly what LiveKit forwards (the candidate's microphone and the AI's voice), so recording can never disturb the conversation. Pieces are Opus audio (about 32 kbit/s stereo).
+- **The worker still holds no keys:** it sends each piece to the API, which checks the fingerprint, encrypts the piece with the company's key and stores it. Storage sits behind an interface; the local folder is `var/recordings/` (git-ignored, setting `RECORDINGS_DIR`). Cloud storage can replace it later.
+- **Speech connection limits:** the Gnani plugin already reconnects when Gnani ends a connection (15-minute limit, idle timeout). To keep that cut from landing in the middle of an answer, the worker renews the speech-to-text connection itself while the AI is speaking, once it is 13 minutes old.
+- **Stuck attempts are cleaned up:** if the worker stops reporting (crashed or killed) for 90 seconds, the API marks a "live" attempt as interrupted (reason `worker_lost`).
+- **Please confirm or change these choices, made while planning:**
+  - **If recording fails mid-interview** (for example the disk is full), the interview carries on; the failure is noted on the review page's "Interview health" box. Stopping the interview would punish the candidate for our fault.
+  - **Playback joins the pieces on request** (under a second even for an hour: the audio is copied, not re-encoded) instead of keeping a second, joined copy, so there is only one copy of the audio to protect and delete.
+  - **Safari:** the joined file is WebM/Opus, which current Chrome, Edge, Firefox and Safari (macOS 13+ / iOS 17+) play; older Safari versions can't.
+
+## What's built (Phase 3b)
+
+_Built 2026-12-20 on `phase-3b-recording-transcripts`; not committed yet. Progress and checks: PROGRESS.md._
+
+- **Recording (D55):** the worker's hidden recorder builds two channels on the interview clock (candidate left, AI right), cuts 30-second Opus pieces and sends each to `PUT /internal/v1/voice/sessions/{id}/recording/{n}` with its SHA-256. The API checks the fingerprint, encrypts the piece with the company key (bound to the attempt and piece number) and writes it to `RECORDINGS_DIR`; a row per piece goes to `recording_segments` (row-level security). Without recording consent, or after deletion, pieces are refused. The room shows a "Recording" mark.
+- **Review (D56, D57):** `GET /v1/interviews/{id}/sessions/{session_id}` returns facts for anyone who can see candidates; the transcript only with the new `sessions.content` permission (Admin, Recruiter, Hiring Manager). `GET …/recording` decrypts and checks each piece and joins them into one WebM/Opus file by **copying the audio packets**, not re-encoding: an hour joins in about 0.4 s and stays within 20 ms of the transcript's times; a lost piece plays as silence. Both are audited (`interview.transcript_opened`, `interview.recording_opened`). The page loads the audio only when "Play recording" is clicked, so the audit log shows real playbacks, not page views.
+- **Clean-up (D58):** inside the API, every minute stuck "live" attempts with no word from the worker for 90 s become `interrupted` / `worker_lost`; every 6 hours recordings and transcript text past `recordings_days` / `transcripts_days` (180 by default) are deleted, files first, with one `retention.content_deleted` audit entry each. The facts (status, length, timings) stay. `make purge` runs both by hand. Setting `HOUSEKEEPING=false` turns the loop off (tests do).
+- **Long interviews:** the worker renews the speech-to-text connection while the AI is speaking once it is 13 minutes old (an `stt_renewed` event), so Gnani's 15-minute cut doesn't land mid-answer.
+- **Not tested yet:** real Gnani speech (no key yet), and recordings longer than about 90 s in the browser (an hour was tested on the joining step alone).
 

@@ -7,7 +7,7 @@ OPENAPI   := packages/ts-client/openapi.json
 TS_SCHEMA := packages/ts-client/src/schema.ts
 GEN_CHECK := $(CURDIR)/.gen-check
 
-.PHONY: help setup env db-setup migrate dev-api dev-web gen check-gen lint test check
+.PHONY: help setup env db-setup migrate dev-api dev-web voice-server dev-agent purge gen check-gen lint test check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -16,7 +16,7 @@ setup: ## Install Python and Node dependencies
 	uv sync
 	$(PNPM) install
 
-env: ## Create .env with fresh local secrets (never overwrites)
+env: ## Create .env with fresh local secrets, or add new settings to it (never changes a line)
 	uv run python scripts/init_env.py
 
 db-setup: ## Create the runtime DB role and the database (needs a CREATEDB+CREATEROLE owner)
@@ -31,6 +31,15 @@ dev-api: ## Run the API on :8000 with reload
 
 dev-web: ## Run the web app on :3000
 	$(PNPM) --filter web dev
+
+voice-server: ## Run a local LiveKit server on :7880 (downloads it once into tools/)
+	uv run python scripts/livekit_server.py
+
+purge: ## Delete recordings and transcripts past their retention period, and close stuck attempts (the API also does this in the background)
+	uv run python -m interviewer_api.housekeeping all
+
+dev-agent: ## Run the voice worker (needs the API and the LiveKit server)
+	uv run python -m interviewer_agent.worker dev
 
 gen: ## Regenerate JSON Schema, OpenAPI and TypeScript types from the Python models
 	uv run python -m interviewer_common.schema_export $(SCHEMA)

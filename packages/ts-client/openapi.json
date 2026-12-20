@@ -3181,6 +3181,78 @@
         }
       }
     },
+    "/v1/candidate/join": {
+      "post": {
+        "tags": [
+          "candidate"
+        ],
+        "summary": "Join",
+        "description": "A pass into the voice room of the started attempt (Phase 3a, decisions.md Q19).\n\nThe first join opens the room and asks LiveKit for one interviewer (explicit\ndispatch); a join that comes back before the interviewer arrived asks again only\nafter a grace period. At most ``VOICE_MAX_LIVE`` interviews run at once.",
+        "operationId": "join_v1_candidate_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/public/interview": {
       "post": {
         "tags": [
@@ -3342,6 +3414,172 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get Session",
+        "operationId": "get_session_v1_interviews__interview_id__sessions__session_id__get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/interviews/{interview_id}/sessions/{session_id}/recording": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get Recording",
+        "description": "The whole recording as one WebM/Opus file (two channels: candidate left, AI right).",
+        "operationId": "get_recording_v1_interviews__interview_id__sessions__session_id__recording_get",
+        "parameters": [
+          {
+            "name": "interview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Interview Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/webm": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "410": {
+            "description": "Gone"
           },
           "422": {
             "description": "Validation Error",
@@ -4150,6 +4388,102 @@
         ],
         "title": "AssistantStatus"
       },
+      "AttemptOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "attempt_no": {
+            "type": "integer",
+            "title": "Attempt No"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "live",
+              "completed",
+              "ended_by_candidate",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "attempt_no",
+          "status",
+          "created_at"
+        ],
+        "title": "AttemptOut"
+      },
+      "AttemptSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "attempt_no": {
+            "type": "integer",
+            "title": "Attempt No"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "live",
+              "completed",
+              "ended_by_candidate",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "clock_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "attempt_no",
+          "status",
+          "ended_at",
+          "clock_ms"
+        ],
+        "title": "AttemptSummary",
+        "description": "One interview attempt, for the \"View interview\" link (Phase 3b, D57)."
+      },
       "AuditEntry": {
         "properties": {
           "id": {
@@ -4411,6 +4745,14 @@
               }
             ],
             "title": "Email Sent At"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptSummary"
+            },
+            "type": "array",
+            "title": "Attempts",
+            "default": []
           }
         },
         "type": "object",
@@ -4496,6 +4838,7 @@
               "preflight",
               "ready",
               "started",
+              "finished",
               "blocked"
             ],
             "title": "Step"
@@ -5061,6 +5404,37 @@
         ],
         "title": "DoNotConsider"
       },
+      "EventOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "clock_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Ms"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "clock_ms",
+          "payload"
+        ],
+        "title": "EventOut"
+      },
       "FamilyMeta": {
         "properties": {
           "family": {
@@ -5162,6 +5536,55 @@
           "status"
         ],
         "title": "Health"
+      },
+      "HealthOut": {
+        "properties": {
+          "speech": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Speech"
+          },
+          "latency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatencySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "type": "array",
+            "title": "Turns"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "speech",
+          "latency",
+          "turns",
+          "events",
+          "problems"
+        ],
+        "title": "HealthOut"
       },
       "InterviewDetail": {
         "properties": {
@@ -5785,6 +6208,108 @@
           "personality"
         ],
         "title": "JdTermCategory"
+      },
+      "JoinOut": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionOut"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "room": {
+            "type": "string",
+            "title": "Room"
+          },
+          "identity": {
+            "type": "string",
+            "title": "Identity"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "url",
+          "room",
+          "identity",
+          "token"
+        ],
+        "title": "JoinOut",
+        "description": "A short-lived pass into the interview's voice room (Phase 3a, decisions.md Q19)."
+      },
+      "LatencySummary": {
+        "properties": {
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "voice_to_voice_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice To Voice P50 Ms"
+          },
+          "voice_to_voice_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice To Voice P95 Ms"
+          },
+          "end_of_turn_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Of Turn P50 Ms"
+          },
+          "transcription_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcription P50 Ms"
+          },
+          "tts_first_audio_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tts First Audio P50 Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "turns"
+        ],
+        "title": "LatencySummary"
       },
       "LevelBand": {
         "type": "string",
@@ -6573,7 +7098,8 @@
           "org.manage",
           "audit.read",
           "candidates.read",
-          "candidates.manage"
+          "candidates.manage",
+          "sessions.content"
         ],
         "title": "Permission"
       },
@@ -7001,6 +7527,55 @@
           "database"
         ],
         "title": "Readiness"
+      },
+      "RecordingOut": {
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "pieces": {
+            "type": "integer",
+            "title": "Pieces"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "missing_pieces": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Missing Pieces"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recorded",
+          "pieces",
+          "duration_ms",
+          "size_bytes",
+          "missing_pieces",
+          "deleted_at"
+        ],
+        "title": "RecordingOut"
       },
       "RegisterOut": {
         "properties": {
@@ -7651,6 +8226,185 @@
         "title": "ScreeningQuestion",
         "description": "Eligibility fact (notice period, location...). Never scored; flags never auto-reject."
       },
+      "SessionDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "interview_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Interview Id"
+          },
+          "interview_title": {
+            "type": "string",
+            "title": "Interview Title"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "invite_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invite Id"
+          },
+          "attempt_no": {
+            "type": "integer",
+            "title": "Attempt No"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptOut"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "live",
+              "completed",
+              "ended_by_candidate",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "live_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "clock_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Ms"
+          },
+          "planned_min": {
+            "type": "integer",
+            "title": "Planned Min"
+          },
+          "questions_total": {
+            "type": "integer",
+            "title": "Questions Total"
+          },
+          "questions_asked": {
+            "type": "integer",
+            "title": "Questions Asked"
+          },
+          "repeats": {
+            "type": "integer",
+            "title": "Repeats"
+          },
+          "can_view_content": {
+            "type": "boolean",
+            "title": "Can View Content"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TranscriptLine"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          },
+          "transcript_deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript Deleted At"
+          },
+          "recording": {
+            "$ref": "#/components/schemas/RecordingOut"
+          },
+          "health": {
+            "$ref": "#/components/schemas/HealthOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "interview_id",
+          "interview_title",
+          "candidate_name",
+          "invite_id",
+          "attempt_no",
+          "attempts",
+          "status",
+          "end_reason",
+          "created_at",
+          "live_at",
+          "ended_at",
+          "clock_ms",
+          "planned_min",
+          "questions_total",
+          "questions_asked",
+          "repeats",
+          "can_view_content",
+          "transcript",
+          "transcript_deleted_at",
+          "recording",
+          "health"
+        ],
+        "title": "SessionDetail"
+      },
       "SessionOut": {
         "properties": {
           "id": {
@@ -7666,13 +8420,38 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "live",
+              "completed",
+              "ended_by_candidate",
+              "interrupted",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
           }
         },
         "type": "object",
         "required": [
           "id",
           "attempt_no",
-          "created_at"
+          "created_at",
+          "status"
         ],
         "title": "SessionOut"
       },
@@ -7856,6 +8635,172 @@
           "token"
         ],
         "title": "TokenRequest"
+      },
+      "TranscriptLine": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "speaker": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "candidate"
+            ],
+            "title": "Speaker"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "intro",
+              "question",
+              "repeat",
+              "closing",
+              "reply",
+              "answer"
+            ],
+            "title": "Kind"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "question_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question No"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "started_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started Ms"
+          },
+          "ended_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Ms"
+          },
+          "interrupted": {
+            "type": "boolean",
+            "title": "Interrupted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "speaker",
+          "kind",
+          "question_id",
+          "question_no",
+          "text",
+          "started_ms",
+          "ended_ms",
+          "interrupted"
+        ],
+        "title": "TranscriptLine"
+      },
+      "TurnOut": {
+        "properties": {
+          "turn_no": {
+            "type": "integer",
+            "title": "Turn No"
+          },
+          "end_of_turn_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Of Turn Ms"
+          },
+          "transcription_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcription Ms"
+          },
+          "reply_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Ms"
+          },
+          "tts_first_audio_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tts First Audio Ms"
+          },
+          "voice_to_voice_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice To Voice Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn_no",
+          "end_of_turn_ms",
+          "transcription_ms",
+          "reply_ms",
+          "tts_first_audio_ms",
+          "voice_to_voice_ms"
+        ],
+        "title": "TurnOut"
       },
       "UpdateMeRequest": {
         "properties": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Link2, Mail, Undo2 } from "lucide-react";
+import { Copy, Link2, Mail, PlayCircle, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LinkButton } from "@/components/ui/link-button";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, call, errorMessage } from "@/lib/client";
@@ -19,6 +20,7 @@ import {
   ACCOMMODATION_LABEL,
   CANDIDATE_STATUS_LABEL,
   REQUEST_KIND_LABEL,
+  SESSION_STATUS_LABEL,
   formatDate,
 } from "@/lib/labels";
 
@@ -106,6 +108,7 @@ export function CandidatesTab({ interviewId, status }: { interviewId: string; st
               <TableRow>
                 <TableHead>Candidate</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Interview</TableHead>
                 <TableHead>Added</TableHead>
                 <TableHead>Link expires</TableHead>
                 {manage && <TableHead />}
@@ -254,6 +257,9 @@ function CandidateItem({
       <TableCell>
         <Badge variant={STATUS_VARIANT[row.status] ?? "secondary"}>{CANDIDATE_STATUS_LABEL[row.status]}</Badge>
       </TableCell>
+      <TableCell>
+        <LatestAttempt row={row} interviewId={interviewId} />
+      </TableCell>
       <TableCell className="text-sm text-muted-foreground">{formatDate(row.created_at)}</TableCell>
       <TableCell className="text-sm text-muted-foreground">{formatDate(row.expires_at)}</TableCell>
       {manage && (
@@ -274,6 +280,29 @@ function CandidateItem({
         </TableCell>
       )}
     </TableRow>
+  );
+}
+
+/** The candidate's latest attempt, with a link to its review page (decisions.md D57). */
+function LatestAttempt({ row, interviewId }: { row: CandidateRow; interviewId: string }) {
+  const latest = row.attempts.at(-1);
+  if (!latest) return <span className="text-sm text-muted-foreground">Not taken yet</span>;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <LinkButton
+        href={`/app/interviews/${interviewId}/sessions/${latest.id}`}
+        variant="outline"
+        size="sm"
+        aria-label={`View ${row.name || row.email}'s interview`}
+      >
+        <PlayCircle />
+        View interview
+      </LinkButton>
+      <span className="text-xs text-muted-foreground">
+        {SESSION_STATUS_LABEL[latest.status]}
+        {row.attempts.length > 1 && ` · attempt ${latest.attempt_no} of ${row.attempts.length}`}
+      </span>
+    </div>
   );
 }
 

@@ -30,6 +30,8 @@ class Permission(StrEnum):
     """See candidates, their links and statuses (decisions.md Q18)."""
     CANDIDATES_MANAGE = "candidates.manage"
     """Add candidates, withdraw links, answer requests and read their details (Q18)."""
+    SESSIONS_CONTENT = "sessions.content"
+    """Read interview transcripts and play recordings; each opening is audited (D56)."""
 
 
 ROLE_PERMISSIONS: dict[MemberRole, frozenset[Permission]] = {
@@ -41,11 +43,17 @@ ROLE_PERMISSIONS: dict[MemberRole, frozenset[Permission]] = {
             Permission.TEAM_READ,
             Permission.CANDIDATES_READ,
             Permission.CANDIDATES_MANAGE,
+            Permission.SESSIONS_CONTENT,
         }
     ),
     # Later also: approve plans and decide on candidates (D5).
     MemberRole.HIRING_MANAGER: frozenset(
-        {Permission.INTERVIEWS_READ, Permission.TEAM_READ, Permission.CANDIDATES_READ}
+        {
+            Permission.INTERVIEWS_READ,
+            Permission.TEAM_READ,
+            Permission.CANDIDATES_READ,
+            Permission.SESSIONS_CONTENT,
+        }
     ),
     # Viewer/Auditor: read-only, including the audit log (D5, D12).
     MemberRole.VIEWER: frozenset(

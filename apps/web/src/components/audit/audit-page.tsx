@@ -44,6 +44,13 @@ const ACTION_LABEL: Record<string, string> = {
   "candidate.under_18": "Candidate not 18 or older",
   "candidate.preflight_passed": "Candidate passed device checks",
   "candidate.session_started": "Candidate started the interview",
+  "candidate.room_opened": "Candidate joined the interview room",
+  "candidate.room_reopened": "Candidate rejoined the interview room",
+  "interview.session_live": "Interview began",
+  "interview.session_ended": "Interview ended",
+  "interview.transcript_opened": "Transcript viewed",
+  "interview.recording_opened": "Recording played",
+  "retention.content_deleted": "Recording or transcript deleted (retention)",
 };
 
 const DETAIL_LABEL: Record<string, string> = {
@@ -64,6 +71,14 @@ const DETAIL_LABEL: Record<string, string> = {
   attempt_no: "attempt",
   rtt_ms: "delay (ms)",
   jitter_ms: "variation (ms)",
+  status: "status",
+  reason: "reason",
+  minutes: "minutes",
+  recording: "recording",
+  transcript: "transcript",
+  pieces: "audio pieces",
+  lines: "transcript lines",
+  failed_check: "pieces that failed the check",
 };
 
 function details(entry: AuditEntry): string {

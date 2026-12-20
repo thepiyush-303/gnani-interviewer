@@ -136,6 +136,7 @@ def settings(db: Db) -> ApiSettings:
         database_url_owner=db.url("psycopg", OWNER, OWNER_PW),
         kek_b64=encode_key(generate_key()),
         blind_index_key_b64=encode_key(generate_key()),
+        housekeeping=False,  # tests call the clean-up directly
     )
 
 

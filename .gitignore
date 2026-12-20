@@ -33,3 +33,9 @@ next-env.d.ts
 
 # make check-gen output
 .gen-check/
+
+# Downloaded tools (make voice-server)
+tools/
+
+# Encrypted interview recordings (Phase 3b)
+var/

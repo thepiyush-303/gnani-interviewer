@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -7,6 +9,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from interviewer_api.db import make_engine, make_sessionmaker
+from interviewer_api.housekeeping import housekeeping_loop
+from interviewer_api.recordings import LocalRecordingStore
 from interviewer_api.routes import (
     assistant,
     audit_log,
@@ -18,7 +22,9 @@ from interviewer_api.routes import (
     interviews,
     library,
     plans,
+    sessions,
     team,
+    voice,
 )
 from interviewer_api.settings import ApiSettings
 
@@ -29,9 +35,26 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     engine = make_engine(settings.database_url_app)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
-        await engine.dispose()
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Stuck attempts and deletion after the retention periods (decisions.md Q20).
+        cleanup = (
+            asyncio.create_task(
+                housekeeping_loop(
+                    app.state.sessions,
+                    app.state.recordings or LocalRecordingStore(settings.recordings_dir),
+                )
+            )
+            if settings.housekeeping
+            else None
+        )
+        try:
+            yield
+        finally:
+            if cleanup is not None:
+                cleanup.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await cleanup
+            await engine.dispose()
 
     app = FastAPI(
         title="AI Interviewer API",
@@ -49,6 +72,12 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     # Cloudflare Turnstile check for the public sign-up form (D39). None: the real
     # check (or none without a secret, outside production). Tests put a stand-in here.
     app.state.turnstile = None
+    # The LiveKit server (decisions.md Q19). None: the real server from LIVEKIT_*
+    # settings. Tests put a stand-in here.
+    app.state.livekit = None
+    # Where recording pieces are kept (D52). None: the local folder RECORDINGS_DIR.
+    # Tests put an in-memory store here.
+    app.state.recordings = None
 
     app.add_middleware(
         CORSMiddleware,
@@ -66,6 +95,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     app.include_router(candidates.router)
     app.include_router(candidate.router)
     app.include_router(audit_log.router)
+    app.include_router(voice.router)
+    app.include_router(sessions.router)
     # Development-only (D4, T3): every endpoint answers 404 unless ENVIRONMENT=dev.
     app.include_router(dev.router)
     return app
