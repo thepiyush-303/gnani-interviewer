@@ -2346,7 +2346,7 @@ _Decided 2026-12-20. You asked that the interviewer interrupt and warn out loud 
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| D78 | When to warn | **Right away.** During the candidate's answer the AI cuts in with a short warning, then the candidate carries on with the same question. If the AI is itself mid-sentence (reading a question, say), the warning follows straight after it, so the question isn't lost. |
+| D78 | When to warn | **Right away.** During the candidate's answer the AI cuts in with a short warning, then the candidate carries on with the same question. If the AI is itself mid-sentence, it stops at once, says the warning, then asks the interrupted question or follow-up again, so nothing is lost (changed 2026-12-20 at your request; it first waited for the sentence to end). The opening disclosure and the goodbye still play in full (D62). |
 | D79 | How often | **Every time, no limit.** While a problem lasts it is warned again each time its threshold passes after the previous warning (about every 5–8 s). Each problem is also a note for the reviewer, with how many warnings it got. Warnings never change a score or end the interview (D71, D72 stand). Nothing is warned while the blocking screen is up. |
 | D80 | Another voice | **Speech on the candidate's mic while their lips stay closed (or no face is visible)**, on their turn, at least 1 s after the AI last spoke. Measured in the browser. Needs headphones. A note, not proof: a whisper can be missed, and a TV or speakers can trigger it. |
 | D81 | Thresholds | **Strict:** face not visible 2 s, looking away 2.5 s (candidate's turn only), second face 1 s, other voice 1 s. |

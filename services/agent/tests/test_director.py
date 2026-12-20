@@ -10,7 +10,15 @@ from livekit.agents import StopResponse, llm
 
 from interviewer_agent.decide import FollowUpAsk, RulesDecider, check_answer
 from interviewer_agent.intents import Intent, classify
-from interviewer_agent.script import FEEDBACK, GAMING, SCAFFOLD, WARMUP, InterviewDirector, Stage
+from interviewer_agent.script import (
+    FEEDBACK,
+    GAMING,
+    SCAFFOLD,
+    WARMUP,
+    InterviewDirector,
+    Line,
+    Stage,
+)
 from interviewer_agent.worker import InterviewRun
 from interviewer_common.voice import (
     CandidatePreferences,
@@ -420,3 +428,32 @@ async def test_the_worker_warns_out_loud_but_not_while_paused() -> None:
     count = len(said)
     await run.on_rpc(rpc("interview.warn", "face_missing"))  # type: ignore[arg-type]
     assert len(said) == count  # the blocking screen already says what's wrong
+
+
+async def test_a_warning_cuts_the_ai_off_then_asks_the_question_again() -> None:
+    run, api = make_run(script())
+    run.candidate = "cand"
+    run.director.on_candidate_turn("Yes.", 1)
+    question = Line(text="Question 1?", kind="question", question_id="q1")
+    handle = SimpleNamespace(done=lambda: False, interrupted=False)
+    run._speeches.append((handle, question))  # type: ignore[arg-type]
+    interrupted: list[bool] = []
+
+    async def interrupt(**kw: object) -> None:
+        interrupted.append(True)
+
+    run.session.current_speech = handle  # type: ignore[misc]
+    run.session.interrupt = interrupt  # type: ignore[method-assign]
+    said: list[Line] = []
+    run.say = lambda line, **kw: said.append(line)  # type: ignore[method-assign]
+
+    rpc = SimpleNamespace(caller_identity="cand", method="interview.warn", payload="face_missing")
+    await run.on_rpc(rpc)  # type: ignore[arg-type]
+    assert interrupted == [True]
+    assert "face" in said[0].text and said[1].text == "Question 1?" and said[1].kind == "repeat"
+
+    # Being cut off by the warning isn't treated as the candidate talking over the question.
+    run._on_interrupted(question, "")
+    assert run._maybe_cut_in is None
+    last = api.events[-1]  # type: ignore[attr-defined]
+    assert last.type == "interrupted" and last.payload["by"] == "warning"

@@ -250,6 +250,8 @@ class InterviewRun:
         """What the AI is saying or has queued, to notice lines cut off before any was heard."""
         self._reply_handle_wanted: Line | None = None
         self._maybe_cut_in: Line | None = None
+        self._warned_over: set[int] = set()
+        """Lines (by id) the AI cut off itself to say a proctoring warning."""
         """A transition talked over at its first words, until the candidate's turn ends."""
         self._paused_since: float | None = None
         """The candidate has been silent since (monotonic), or None while they speak."""
@@ -489,6 +491,12 @@ class InterviewRun:
         self._tune_endpointing()  # the AI has stopped talking: the answer's wait applies
 
     def _on_interrupted(self, line: Line, played: str) -> None:
+        if id(line) in self._warned_over:
+            # Cut off by a proctoring warning, not by the candidate: it is said again after
+            # the warning, so this isn't a cut-in or a closing talked over.
+            self._warned_over.discard(id(line))
+            self.event("interrupted", kind=line.kind, question_id=line.question_id, by="warning")
+            return
         self.event(
             "interrupted",
             kind=line.kind,
@@ -671,7 +679,7 @@ class InterviewRun:
         if data.method == RPC_AWAY:
             return await self._on_away(data.payload == "away")
         if data.method == RPC_WARN:
-            return self._on_warn(data.payload)
+            return await self._on_warn(data.payload)
         if data.method == RPC_MIC:
             silent = data.payload == "silent"
             if silent != self._mic_silent:
@@ -721,9 +729,10 @@ class InterviewRun:
             self.say(line)
         return json.dumps({"ok": True})
 
-    def _on_warn(self, kind: str) -> str:
-        """The page saw or heard something (D78-D81): warn out loud. During the candidate's
-        answer it cuts in at once; if the AI is mid-sentence, it follows straight after."""
+    async def _on_warn(self, kind: str) -> str:
+        """The page saw or heard something (D78-D81): warn out loud at once. If the AI was
+        mid-sentence it stops, warns, then says the interrupted question again, so nothing is
+        lost. Lines that must play in full (the opening disclosure, the goodbye) aren't cut."""
         d = self.director
         if self._away or d.on_hold or d.finished:
             return json.dumps({"ok": False})
@@ -732,8 +741,22 @@ class InterviewRun:
         line = d.warning(kind)
         if line is None:
             return json.dumps({"ok": False})
+        speaking = self.session.current_speech
+        current = next((ln for h, ln in self._speeches if h is speaking), None)
+        cut: Line | None = None
+        if (
+            speaking is not None
+            and current is not None
+            and current.interruptible
+            and not current.final
+        ):
+            cut = current
+            self._warned_over.add(id(current))
+            await self.session.interrupt()
         self.event("proctor_warning", warning=kind, question_id=line.question_id)
         self.say(line)
+        if cut is not None and cut.kind in ("question", "probe", "repeat"):
+            self.say(Line(text=cut.text, kind="repeat", question_id=cut.question_id))
         return json.dumps({"ok": True})
 
     def _end_hold(self, by: str, *, already: bool = False) -> None:
